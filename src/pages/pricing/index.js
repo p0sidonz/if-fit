@@ -195,7 +195,7 @@ const CheckoutStepper = ({ userData, customToken, hasTrialAccess }) => {
           email: billingData.billingEmail,
           contact: billingData.billingPhone
         },
-        theme: { color: '#666CFF' },
+        theme: { color: '#2A3A30' },
         modal: {
           ondismiss: () => setIsModalDismissed(true),
           escape: true,

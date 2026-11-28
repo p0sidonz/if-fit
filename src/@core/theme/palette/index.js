@@ -1,18 +1,18 @@
 const DefaultPalette = (mode, skin) => {
-  // ** Vars
-  const whiteColor = '#FFF'
-  const lightColor = '76, 78, 100'
-  const darkColor = '234, 234, 255'
+  // ** Brand Palette (Forest Green #2A3A30, Muted Sage #839075, White #FFFFFF, Warm Off-White #F4F3ED)
+  const whiteColor = '#FFFFFF'
+  const lightColor = '42, 58, 48'
+  const darkColor = '244, 243, 237'
   const mainColor = mode === 'light' ? lightColor : darkColor
 
   const defaultBgColor = () => {
     if (skin === 'bordered' && mode === 'light') {
       return whiteColor
     } else if (skin === 'bordered' && mode === 'dark') {
-      return '#30334E'
+      return '#1D2821'
     } else if (mode === 'light') {
-      return '#F7F7F9'
-    } else return '#282A42'
+      return '#F4F3ED'
+    } else return '#141C17'
   }
 
   return {
@@ -20,13 +20,13 @@ const DefaultPalette = (mode, skin) => {
       dark: darkColor,
       main: mainColor,
       light: lightColor,
-      darkBg: '#282A42',
-      lightBg: '#F7F7F9',
-      bodyBg: mode === 'light' ? '#F7F7F9' : '#282A42',
-      trackBg: mode === 'light' ? '#F2F2F4' : '#41435C',
-      avatarBg: mode === 'light' ? '#F1F1F3' : '#3F425C',
-      tooltipBg: mode === 'light' ? '#262732' : '#464A65',
-      tableHeaderBg: mode === 'light' ? '#F5F5F7' : '#3A3E5B'
+      darkBg: '#141C17',
+      lightBg: '#F4F3ED',
+      bodyBg: mode === 'light' ? '#F4F3ED' : '#141C17',
+      trackBg: mode === 'light' ? '#EAE8DF' : '#28362D',
+      avatarBg: mode === 'light' ? '#E7EAE2' : '#2A3A30',
+      tooltipBg: mode === 'light' ? '#2A3A30' : '#35473C',
+      tableHeaderBg: mode === 'light' ? '#EFECE3' : '#243129'
     },
     mode: mode,
     common: {
@@ -34,73 +34,73 @@ const DefaultPalette = (mode, skin) => {
       white: whiteColor
     },
     primary: {
-      light: '#787EFF',
-      main: '#666CFF',
-      dark: '#5A5FE0',
-      contrastText: whiteColor
+      light: mode === 'light' ? '#3E5346' : '#9AA88C',
+      main: mode === 'light' ? '#2A3A30' : '#839075',
+      dark: mode === 'light' ? '#1C2720' : '#6A785D',
+      contrastText: mode === 'light' ? whiteColor : '#141C17'
     },
     secondary: {
-      light: '#7F889B',
-      main: '#6D788D',
-      dark: '#606A7C',
+      light: '#9BA78E',
+      main: '#839075',
+      dark: '#67735B',
       contrastText: whiteColor
     },
     error: {
-      light: '#FF625F',
-      main: '#FF4D49',
-      dark: '#E04440',
+      light: '#E06C65',
+      main: '#C94A4A',
+      dark: '#A83838',
       contrastText: whiteColor
     },
     warning: {
-      light: '#FDBE42',
-      main: '#FDB528',
-      dark: '#DF9F23',
+      light: '#E5B567',
+      main: '#D49A3A',
+      dark: '#B57F24',
       contrastText: whiteColor
     },
     info: {
-      light: '#40CDFA',
-      main: '#26C6F9',
-      dark: '#21AEDB',
+      light: '#689D96',
+      main: '#4A827B',
+      dark: '#37645F',
       contrastText: whiteColor
     },
     success: {
-      light: '#83E542',
-      main: '#72E128',
-      dark: '#64C623',
+      light: '#8CA67B',
+      main: '#5E8252',
+      dark: '#46643C',
       contrastText: whiteColor
     },
     grey: {
-      50: '#FAFAFA',
-      100: '#F5F5F5',
-      200: '#EEEEEE',
-      300: '#E0E0E0',
-      400: '#BDBDBD',
-      500: '#9E9E9E',
-      600: '#757575',
-      700: '#616161',
-      800: '#424242',
-      900: '#212121',
-      A100: '#F5F5F5',
-      A200: '#EEEEEE',
-      A400: '#BDBDBD',
-      A700: '#616161'
+      50: '#F9F8F4',
+      100: '#F4F3ED',
+      200: '#EAE8DF',
+      300: '#DFDDD2',
+      400: '#BDBEB4',
+      500: '#8F968C',
+      600: '#6B756B',
+      700: '#4F5B51',
+      800: '#37443B',
+      900: '#2A3A30',
+      A100: '#F4F3ED',
+      A200: '#EAE8DF',
+      A400: '#BDBEB4',
+      A700: '#4F5B51'
     },
     text: {
-      primary: `rgba(${mainColor}, 0.87)`,
-      secondary: `rgba(${mainColor}, 0.6)`,
-      disabled: `rgba(${mainColor}, 0.38)`
+      primary: `rgba(${mainColor}, 0.92)`,
+      secondary: `rgba(${mainColor}, 0.68)`,
+      disabled: `rgba(${mainColor}, 0.42)`
     },
-    divider: `rgba(${mainColor}, 0.12)`,
+    divider: mode === 'light' ? '#E2DFD5' : '#2F3D34',
     background: {
-      paper: mode === 'light' ? whiteColor : '#30334E',
+      paper: mode === 'light' ? whiteColor : '#1D2821',
       default: defaultBgColor()
     },
     action: {
-      active: `rgba(${mainColor}, 0.54)`,
+      active: `rgba(${mainColor}, 0.6)`,
       hover: `rgba(${mainColor}, 0.05)`,
       hoverOpacity: 0.05,
-      selected: `rgba(${mainColor}, 0.08)`,
-      disabled: `rgba(${mainColor}, 0.26)`,
+      selected: `rgba(${mainColor}, 0.09)`,
+      disabled: `rgba(${mainColor}, 0.28)`,
       disabledBackground: `rgba(${mainColor}, 0.12)`,
       focus: `rgba(${mainColor}, 0.12)`
     }

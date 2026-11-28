@@ -1,7 +1,7 @@
 import { Box } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 
-const Logo = ({ width = 230, height = 165, color = '#666CFF' }) => {
+const Logo = ({ width = 230, height = 165, color = '#2A3A30' }) => {
   const theme = useTheme()
   const backgroundColor =  'transparent'
 

@@ -14,27 +14,34 @@ const typography = {
     '"Segoe UI Symbol"'
   ].join(','),
   h1: {
-    fontWeight: 500,
-    letterSpacing: '-1.5px'
+    fontFamily: "'Manrope', 'Inter', sans-serif",
+    fontWeight: 800,
+    letterSpacing: '-1.2px'
   },
   h2: {
-    fontWeight: 500,
+    fontFamily: "'Manrope', 'Inter', sans-serif",
+    fontWeight: 800,
     letterSpacing: '-0.5px'
   },
   h3: {
-    fontWeight: 500,
+    fontFamily: "'Manrope', 'Inter', sans-serif",
+    fontWeight: 700,
     letterSpacing: 0
   },
   h4: {
-    fontWeight: 500,
-    letterSpacing: '0.25px'
+    fontFamily: "'Manrope', 'Inter', sans-serif",
+    fontWeight: 700,
+    letterSpacing: '-0.1px'
   },
   h5: {
-    fontWeight: 500,
+    fontFamily: "'Manrope', 'Inter', sans-serif",
+    fontWeight: 700,
     letterSpacing: 0
   },
   h6: {
-    letterSpacing: '0.15px'
+    fontFamily: "'Manrope', 'Inter', sans-serif",
+    fontWeight: 700,
+    letterSpacing: '0.1px'
   },
   subtitle1: {
     letterSpacing: '0.15px'

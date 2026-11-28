@@ -1,7 +1,7 @@
 import { Box } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 
-const LogoFavicon = ({ width = '100%', height = '100%', color = '#666CFF' }) => {
+const LogoFavicon = ({ width = '100%', height = '100%', color = '#2A3A30' }) => {
   const theme = useTheme()
   const backgroundColor =  'transparent'
 

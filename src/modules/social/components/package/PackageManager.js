@@ -236,7 +236,7 @@ const handleBillingSubmit = (data) => {
           contact: billingData.billingPhone,
         },
         theme: {
-          color: '#666CFF'
+          color: '#2A3A30'
         }
       };
       const rzp = new Razorpay(options);
