@@ -1,6 +1,7 @@
 import React from 'react';
-import { Card, CardContent, CardMedia, Typography, List, ListItem, ListItemText, Divider, Box, Badge, Chip } from '@mui/material';
+import { Box, Typography, List, ListItem, ListItemText, Divider, Chip } from '@mui/material';
 import Model from 'react-body-highlighter';
+import ExerciseMotionPreview from './ExerciseMotionPreview';
 
 const muscleMapping = {
   "abdominals": "abs",
@@ -74,6 +75,9 @@ const ExerciseDetail = ({ exercise }) => {
       <Typography color={'primary'} gutterBottom variant="h4" component="div" sx={{ fontWeight: 'bold', textAlign: 'center' }}>
         {exercise.name}
       </Typography>
+      <Box sx={{ my: 2.5, maxWidth: 480, mx: 'auto' }}>
+        <ExerciseMotionPreview exercise={exercise} height={240} borderRadius={2.5} />
+      </Box>
       <Divider sx={{ my: 3 }} />
 
       <Box>

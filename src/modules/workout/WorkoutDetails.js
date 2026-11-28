@@ -43,6 +43,7 @@ import FitnessCenterRoundedIcon from '@mui/icons-material/FitnessCenterRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import debounce from 'lodash/debounce'
 import ExerciseDetail from './ExerciseDetail'
+import ExerciseMotionPreview from './ExerciseMotionPreview'
 import PageHeader from '../components/PageHeader'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
@@ -308,17 +309,27 @@ const WorkoutExerciseCard = ({
           alignItems={{ xs: 'flex-start', sm: 'center' }}
           gap={1.5}
         >
-          <Box>
-            <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap'>
-              <Typography variant='h6' fontWeight={700}>
-                {exercise.Exercise?.name}
-              </Typography>
-              <Chip size='small' label={`${sortedSets.length} sets`} variant='outlined' />
-              {exercise.Exercise?.equipment && (
-                <Chip size='small' label={exercise.Exercise.equipment} color='primary' variant='outlined' />
-              )}
-            </Stack>
-          </Box>
+          <Stack direction='row' spacing={1.5} alignItems='center'>
+            <ExerciseMotionPreview
+              exercise={exercise.Exercise}
+              width={52}
+              height={52}
+              compact
+              borderRadius={1.5}
+              onClick={() => setShowDetailModal(true)}
+            />
+            <Box>
+              <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap'>
+                <Typography variant='h6' fontWeight={700}>
+                  {exercise.Exercise?.name}
+                </Typography>
+                <Chip size='small' label={`${sortedSets.length} sets`} variant='outlined' />
+                {exercise.Exercise?.equipment && (
+                  <Chip size='small' label={exercise.Exercise.equipment} color='primary' variant='outlined' />
+                )}
+              </Stack>
+            </Box>
+          </Stack>
 
           <Stack direction='row' spacing={1} alignItems='center'>
             <Button
@@ -645,6 +656,7 @@ const WorkoutDetail = props => {
                 <ListItem
                   key={exercise.id}
                   divider
+                  sx={{ gap: 1.5 }}
                   secondaryAction={
                     <Button
                       size='small'
@@ -658,6 +670,13 @@ const WorkoutDetail = props => {
                     </Button>
                   }
                 >
+                  <ExerciseMotionPreview
+                    exercise={exercise}
+                    width={46}
+                    height={46}
+                    compact
+                    borderRadius={1.5}
+                  />
                   <ListItemText
                     primary={exercise.name}
                     secondary={[exercise.equipment, ...(exercise.primaryMuscles || [])].filter(Boolean).join(' • ')}

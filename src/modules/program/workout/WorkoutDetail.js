@@ -4,6 +4,7 @@ import {
   TextField, InputAdornment
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ExerciseMotionPreview from '../../workout/ExerciseMotionPreview';
 
 const ViewWorkoutSets = ({ weight, reps, rest, tempo, typesOfSet }) => {
   return (
@@ -81,9 +82,18 @@ const WorkoutDetail = ({ exercise }) => {
       sx={{ mb: 4, borderRadius: 1, minHeight: '50%' }}
     >
       <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-        <Typography gutterBottom sx={{ fontWeight: 'bold' }} color={"primary"} variant="h5">
-          {exercise.Exercise.name}
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <ExerciseMotionPreview
+            exercise={exercise.Exercise}
+            width={44}
+            height={44}
+            compact
+            borderRadius={1.5}
+          />
+          <Typography sx={{ fontWeight: 'bold' }} color={"primary"} variant="h5">
+            {exercise.Exercise.name}
+          </Typography>
+        </Box>
       </AccordionSummary>
       <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
         <Typography
@@ -102,6 +112,9 @@ const WorkoutDetail = ({ exercise }) => {
       </Box>
 
       <AccordionDetails>
+        <Box sx={{ mb: 2, maxWidth: 420 }}>
+          <ExerciseMotionPreview exercise={exercise.Exercise} height={190} borderRadius={2} />
+        </Box>
         <Typography variant="h6">Sets</Typography>
         <List>
 
