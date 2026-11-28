@@ -7,7 +7,28 @@ import { useRouter } from 'next/router'
 import Logo from 'src/views/components/Logo'
 import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
-import jwt from 'jsonwebtoken'
+
+const decodeJwtPayload = token => {
+  try {
+    const parts = String(token).split('.')
+    if (parts.length !== 3) return null
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
+    const json =
+      typeof window === 'undefined'
+        ? Buffer.from(padded, 'base64').toString('utf8')
+        : decodeURIComponent(
+            atob(padded)
+              .split('')
+              .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+              .join('')
+          )
+
+    return JSON.parse(json)
+  } catch {
+    return null
+  }
+}
 
 // ** MUI Components
 import Button from '@mui/material/Button'
@@ -105,7 +126,7 @@ const ForgotChangePassword = () => {
   // Add useEffect to check token on component mount
   useEffect(() => {
     if (token) {
-      const decoded = jwt.decode(token)
+      const decoded = decodeJwtPayload(token)
       
       if (!decoded) {
         toast.error('Invalid reset token')
@@ -157,7 +178,7 @@ const ForgotChangePassword = () => {
 
 
     if(token){
-      const decoded = jwt.decode(token)
+      const decoded = decodeJwtPayload(token)
       console.log(decoded)
     }
 
