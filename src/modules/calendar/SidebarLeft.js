@@ -1,114 +1,103 @@
-// ** MUI Imports
 import Button from '@mui/material/Button'
-import Drawer from '@mui/material/Drawer'
 import Checkbox from '@mui/material/Checkbox'
-import Typography from '@mui/material/Typography'
+import Divider from '@mui/material/Divider'
+import Drawer from '@mui/material/Drawer'
 import FormControlLabel from '@mui/material/FormControlLabel'
+import Typography from '@mui/material/Typography'
+import AddRoundedIcon from '@mui/icons-material/AddRounded'
 
-const SidebarLeft = props => {
-  const {
-    selectedCalendars,
-    mdAbove,
-    calendarsColor,
-    leftSidebarOpen,
-    leftSidebarWidth,
-    handleSelectEvent,
-    handleSelectCalendar,
-    handleLeftSidebarToggle,
-    handleAddEventSidebarToggle
-  } = props
-
+const SidebarLeft = ({
+  selectedCalendars = [],
+  mdAbove,
+  calendarsColor,
+  leftSidebarOpen,
+  leftSidebarWidth,
+  handleSelectEvent,
+  handleSelectCalendar,
+  handleAllCalendars,
+  handleLeftSidebarToggle,
+  handleAddEventSidebarToggle
+}) => {
   const colorsArr = calendarsColor ? Object.entries(calendarsColor) : []
-  console.log(colorsArr)
-  const renderFilters = colorsArr.length
-    ? colorsArr.map(([key, value]) => {
-        return (
-          <FormControlLabel
-            key={key}
-            label={key}
-            sx={{ mb: 0.5 }}
-            control={
-              <Checkbox
-                color={value}
-                checked={selectedCalendars.includes(key)}
-                onChange={() => handleSelectCalendar(key)}
-              />
-            }
-          />
-        )
-      })
-    : null
+  if (!colorsArr.length) return null
 
-  const handleSidebarToggleSidebar = () => {
-    console.log('handleSidebarToggleSidebar')
-    handleAddEventSidebarToggle()
+  const allSelected = selectedCalendars.length === colorsArr.length
+
+  const handleNewEvent = () => {
     handleSelectEvent(null)
+    handleAddEventSidebarToggle()
   }
 
-  const handleAllCalendars = (checked) => {
-    if (checked) {
-      handleSelectCalendar(colorsArr.map(([key]) => key))
-    } else {
-      handleSelectCalendar([])
-    }
-  }
+  return (
+    <Drawer
+      open={leftSidebarOpen}
+      onClose={handleLeftSidebarToggle}
+      variant={mdAbove ? 'permanent' : 'temporary'}
+      ModalProps={{
+        disablePortal: true,
+        disableAutoFocus: true,
+        disableScrollLock: true,
+        keepMounted: true
+      }}
+      sx={{
+        zIndex: 2,
+        display: 'block',
+        position: mdAbove ? 'static' : 'absolute',
+        '& .MuiDrawer-paper': {
+          borderRadius: 1,
+          boxShadow: 'none',
+          width: leftSidebarWidth,
+          borderTopRightRadius: 0,
+          alignItems: 'flex-start',
+          borderBottomRightRadius: 0,
+          p: theme => theme.spacing(4),
+          zIndex: mdAbove ? 2 : 'drawer',
+          position: mdAbove ? 'static' : 'absolute'
+        },
+        '& .MuiBackdrop-root': {
+          borderRadius: 1,
+          position: 'absolute'
+        }
+      }}
+    >
+      <Button fullWidth variant='contained' startIcon={<AddRoundedIcon />} onClick={handleNewEvent}>
+        Add Event
+      </Button>
 
-  if (renderFilters) {
-    return (
-      <Drawer
-        open={leftSidebarOpen}
-        onClose={handleLeftSidebarToggle}
-        variant={mdAbove ? 'permanent' : 'temporary'}
-        ModalProps={{
-          disablePortal: true,
-          disableAutoFocus: true,
-          disableScrollLock: true,
-          keepMounted: true // Better open performance on mobile.
-        }}
-        sx={{
-          zIndex: 2,
-          display: 'block',
-          position: mdAbove ? 'static' : 'absolute',
-          '& .MuiDrawer-paper': {
-            borderRadius: 1,
-            boxShadow: 'none',
-            width: leftSidebarWidth,
-            borderTopRightRadius: 0,
-            alignItems: 'flex-start',
-            borderBottomRightRadius: 0,
-            p: theme => theme.spacing(5),
-            zIndex: mdAbove ? 2 : 'drawer',
-            position: mdAbove ? 'static' : 'absolute'
-          },
-          '& .MuiBackdrop-root': {
-            borderRadius: 1,
-            position: 'absolute'
-          }
-        }}
-      >
-        <Button fullWidth variant='contained' onClick={handleSidebarToggleSidebar}>
-          Add Event
-        </Button>
+      <Divider sx={{ width: '100%', my: 3 }} />
 
-        <Typography variant='body2' sx={{ mt: 7, mb: 2.5, textTransform: 'uppercase' }}>
-          Calendars
-        </Typography>
-        {/* <FormControlLabel
-          label='View All'
-          sx={{ mr: 0, mb: 0.5 }}
+      <Typography variant='caption' color='text.secondary' fontWeight={700} sx={{ mb: 1.5, letterSpacing: '0.06em' }}>
+        CALENDARS
+      </Typography>
+
+      <FormControlLabel
+        label='View All'
+        sx={{ mb: 0.5 }}
+        control={
+          <Checkbox
+            color='secondary'
+            checked={allSelected}
+            onChange={e => handleAllCalendars?.(e.target.checked)}
+          />
+        }
+      />
+
+      {colorsArr.map(([key, value]) => (
+        <FormControlLabel
+          key={key}
+          label={key}
+          sx={{ mb: 0.5 }}
           control={
             <Checkbox
-              color='secondary'
-              checked={selectedCalendars.length === colorsArr.length}
-              onChange={e => handleAllCalendars(e.target.checked)}
+              color={value}
+              checked={selectedCalendars.includes(key)}
+              onChange={() => handleSelectCalendar(key)}
             />
           }
-        /> */}
-        {renderFilters}
-      </Drawer>
-    )
-  } else {
-    return null
-  }
+        />
+      ))}
+    </Drawer>
+  )
 }
+
 export default SidebarLeft

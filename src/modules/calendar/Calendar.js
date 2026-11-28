@@ -1,43 +1,28 @@
-// ** React Import
-import { useEffect, useRef, useState, useMemo } from 'react'
-
-// ** Full Calendar & it's Plugins
+import { useEffect, useRef, useState } from 'react'
 import FullCalendar from '@fullcalendar/react'
 import listPlugin from '@fullcalendar/list'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import bootstrap5Plugin from '@fullcalendar/bootstrap5'
 import interactionPlugin from '@fullcalendar/interaction'
-
-import { useGetEvents, useAddEvent, useUpdateEvent, useDeleteEvent } from './hooks/useCalendar'
-import ShowWorkout from './ShowWorkout'
-
-// ** Third Party Style Import
 import 'bootstrap-icons/font/bootstrap-icons.css'
+import ShowWorkout from './ShowWorkout'
+import { serializeCalendarEvent } from './hooks/useCalendar'
 
-const blankEvent = {
-  title: '',
-  start: '',
-  end: '',
-  allDay: false,
-  url: '',
-  extendedProps: {
-    calendar: '',
-    guests: [],
-    location: '',
-    description: ''
-  }
-}
-
-const Calendar = ({ events, direction, calendarsColor, handleSelectEvent, handleLeftSidebarToggle, handleAddEventSidebarToggle }) => {
+const Calendar = ({
+  events,
+  direction,
+  calendarsColor,
+  updateEvent,
+  handleSelectEvent,
+  handleLeftSidebarToggle,
+  handleAddEventSidebarToggle,
+  onDateSelect
+}) => {
   const calendarRef = useRef(null)
   const [calendarApi, setCalendarApi] = useState(null)
   const [showWorkoutDialog, setShowWorkoutDialog] = useState(false)
   const [selectedWorkout, setSelectedWorkout] = useState(null)
-  // const { data: events, isLoading, isError } = useGetEvents()
-  const addEventMutation = useAddEvent()
-  const updateEventMutation = useUpdateEvent()
-  const deleteEventMutation = useDeleteEvent()
 
   useEffect(() => {
     if (calendarRef.current && !calendarApi) {
@@ -45,10 +30,14 @@ const Calendar = ({ events, direction, calendarsColor, handleSelectEvent, handle
     }
   }, [calendarApi])
 
-  // if (isLoading) return <div>Loading...</div>
-  // if (isError) return <div>Error loading events</div>
-
-
+  const handleDragOrResize = info => {
+    const payload = serializeCalendarEvent(info.event)
+    updateEvent(payload, {
+      onError: () => {
+        info.revert?.()
+      }
+    })
+  }
 
   const calendarOptions = {
     events: events || [],
@@ -69,18 +58,18 @@ const Calendar = ({ events, direction, calendarsColor, handleSelectEvent, handle
     dayMaxEvents: 2,
     navLinks: true,
     eventClassNames({ event: calendarEvent }) {
-      const colorName = calendarsColor[calendarEvent._def.extendedProps.props]
+      const colorName = calendarsColor[calendarEvent._def.extendedProps.props] || 'primary'
       return [`bg-${colorName}`]
     },
-    eventClick({ event: clickedEvent }) {
-      if (clickedEvent.extendedProps.props === "Workout") {
-        event.preventDefault()
-        if(clickedEvent?.extendedProps?.Workout){
-          setSelectedWorkout(clickedEvent?.extendedProps?.Workout)
+    eventClick(info) {
+      const clickedEvent = info.event
+      if (clickedEvent.extendedProps?.props === 'Workout') {
+        info.jsEvent?.preventDefault()
+        if (clickedEvent.extendedProps?.Workout?.id) {
+          setSelectedWorkout(clickedEvent.extendedProps.Workout)
           setShowWorkoutDialog(true)
         }
-
-        return 
+        return
       }
       handleSelectEvent(clickedEvent)
       handleAddEventSidebarToggle()
@@ -94,35 +83,30 @@ const Calendar = ({ events, direction, calendarsColor, handleSelectEvent, handle
       }
     },
     dateClick(info) {
-      console.log(info)
-      // const ev = {
-      //   start: info.date,
-      //   end: info.date,
-      //   allDay: true
-      // }
       handleSelectEvent(null)
+      onDateSelect?.(info.date)
       handleAddEventSidebarToggle()
     },
-    eventDrop({ event: droppedEvent }) {
-      updateEventMutation.mutate(droppedEvent)
-    },
-    eventResize({ event: resizedEvent }) {
-      updateEventMutation.mutate(resizedEvent)
-    },
+    eventDrop: handleDragOrResize,
+    eventResize: handleDragOrResize,
     ref: calendarRef,
     direction
   }
 
-  return (<>
-    <FullCalendar {...calendarOptions} />
-    <ShowWorkout
-      open={showWorkoutDialog}
-      onClose={() => setShowWorkoutDialog(false)}
-      workout_id={1}
-    />
-  </>)
-
-
+  return (
+    <>
+      <FullCalendar {...calendarOptions} />
+      <ShowWorkout
+        open={showWorkoutDialog}
+        onClose={() => {
+          setShowWorkoutDialog(false)
+          setSelectedWorkout(null)
+        }}
+        workout_id={selectedWorkout?.id}
+        workoutTitle={selectedWorkout?.title}
+      />
+    </>
+  )
 }
 
 export default Calendar

@@ -1,61 +1,69 @@
 const navigation = () => {
   return [
     {
-      title: 'Home',
+      sectionTitle: 'Overview'
+    },
+    {
+      title: 'Dashboard',
       path: '/home',
-      icon: 'mdi:home-outline',
+      icon: 'mdi:view-dashboard-outline'
     },
     {
       title: 'Calendar',
       path: '/calendar',
-      icon: 'mdi:calendar-outline',
+      icon: 'mdi:calendar-outline'
     },
     {
-      title: 'Workout',
-      path: '/workout',
-      icon: 'mdi:dumbbell',
-
+      sectionTitle: 'Coaching Studio'
     },
     {
-      title: 'Program',
+      title: 'Programs',
       path: '/program',
-      icon: 'mdi:list-box-outline',
+      icon: 'mdi:clipboard-list-outline'
     },
     {
-      title: 'Diet',
+      title: 'Workouts',
+      path: '/workout',
+      icon: 'mdi:dumbbell'
+    },
+    {
+      title: 'Diets',
       path: '/diet',
-      icon: 'mdi:food-apple-outline',
+      icon: 'mdi:food-apple-outline'
+    },
+    {
+      title: 'Exercises',
+      path: '/excercises',
+      icon: 'mdi:arm-flex-outline'
+    },
+    {
+      title: 'Forms',
+      path: '/forms',
+      icon: 'mdi:form-select'
     },
     {
       title: 'Packages',
       path: '/packages',
-      icon: 'mdi:package-variant-closed',
-    },
-    
-    {
-      title: 'Forms',
-      path: '/forms',
-      icon: 'mdi:form-select',
+      icon: 'mdi:package-variant-closed'
     },
     {
-      title: 'Excercise',
-      path: '/excercises',
-      icon: 'mdi:yoga',
+      sectionTitle: 'Tracking & Account'
     },
     {
       title: 'Logs & Stats',
       path: '/logs-stats',
-      icon: 'mdi:notebook-plus',
+      icon: 'mdi:chart-line'
     },
     {
       title: 'Tools',
       path: '/tools',
-      icon: 'mdi:tools',
+      icon: 'mdi:calculator-variant-outline'
     },
-
-
-
-
+    {
+      title: 'Upgrade Plan',
+      path: '/pricing',
+      icon: 'mdi:crown-outline'
+    }
   ]
 }
 

@@ -1,387 +1,303 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react'
+import { Box, Button, Chip, Grid, Stack, TextField, Tooltip, Typography } from '@mui/material'
+import AddRoundedIcon from '@mui/icons-material/AddRounded'
+import DynamicFormRoundedIcon from '@mui/icons-material/DynamicFormRounded'
+import PersonAddAlt1RoundedIcon from '@mui/icons-material/PersonAddAlt1Rounded'
+import QuestionAnswerRoundedIcon from '@mui/icons-material/QuestionAnswerRounded'
+import useNavigateTo from '../components/useRouterPush'
+import PageHeader from '../components/PageHeader'
+import SearchToolbar from '../components/SearchToolbar'
+import EntityCard from '../components/EntityCard'
+import ConfirmDialog from '../components/ConfirmDialog'
+import EmptyState from '../components/EmptyState'
+import FormModal from '../components/FormModal'
+import AssignDialog from './AssignDialog'
+import ResponseDialouge from './componemts/ResponseDialouge'
+import usePackagesEvents from '../user/hooks/usePackagesEvents'
 import {
-    List,
-    ListItem,
-    ListItemText,
-    ListItemSecondaryAction,
-    IconButton,
-    Typography,
-    Paper,
-    Button,
-    Menu,
-    MenuItem,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    TextField,
-    Snackbar,
-    Hidden,
-    Tooltip,
-    Box,
-    Avatar,
-    Alert,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import MoreVertIcon from '@mui/icons-material/MoreVert';
-import DeleteIcon from '@mui/icons-material/Delete';
-import EditIcon from '@mui/icons-material/Edit';
-import useNavigateTo from '../components/useRouterPush';
-import { useFetchForms, useCreateForm, useUpdateForm, useDeleteForm, getAllUserAndTrainerList, getAssignedFormList, assignUserToForms, unassignUserFromForms } from './hooks/useDynamicForms';
-import { FloatBarAction } from '../components/FloatBarAction';
-// import AssignDialog from "../program/AssignDialog";
-import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
-import AssignDialougeForm from './componemts/AssignDialougeForm';
-import AssignDialog from './AssignDialog';
-import ResponseDialouge from './componemts/ResponseDialouge';
-import usePackagesEvents from '../user/hooks/usePackagesEvents';
+  assignUserToForms,
+  getAllUserAndTrainerList,
+  getAssignedFormList,
+  unassignUserFromForms,
+  useCreateForm,
+  useDeleteForm,
+  useFetchForms,
+  useUpdateForm
+} from './hooks/useDynamicForms'
+
+const FORM_TEMPLATES = [
+  'Client Onboarding Intake',
+  'Weekly Check-In Survey',
+  'PAR-Q Health Screening',
+  'Nutrition & Lifestyle Questionnaire'
+]
 
 const DynamicFormsList = () => {
-    const {isPackageExpired} = usePackagesEvents()
-    const navigateTo = useNavigateTo();
-    const { data: forms = [] } = useFetchForms();
-    const createForm = useCreateForm();
-    const updateForm = useUpdateForm();
-    const deleteForm = useDeleteForm();
-    const assignUser = assignUserToForms();
-    const unassignUser = unassignUserFromForms();
+  const { isPackageExpired } = usePackagesEvents()
+  const navigateTo = useNavigateTo()
+  const { data: forms = [] } = useFetchForms()
+  const createForm = useCreateForm()
+  const updateForm = useUpdateForm()
+  const deleteForm = useDeleteForm()
+  const assignUser = assignUserToForms()
+  const unassignUser = unassignUserFromForms()
 
-    const [anchorEl, setAnchorEl] = useState(null);
-    const [selectedForm, setSelectedForm] = useState(null);
-    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-    const [renameDialogOpen, setRenameDialogOpen] = useState(false);
-    const [newFormName, setNewFormName] = useState('');
-    const [newFormDialogOpen, setNewFormDialogOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedForm, setSelectedForm] = useState(null)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [modalMode, setModalMode] = useState(null) // 'create' | 'rename' | null
+  const [formName, setFormName] = useState('')
 
-    const [selectedProgram, setSelectedProgram] = useState(null);
+  const [selectedProgram, setSelectedProgram] = useState(null)
+  const [openAssignDialog, setOpenAssignDialog] = useState(false)
+  const [showResponseDialog, setShowResponseDialog] = useState(false)
 
-    const [openAssignDialog, setOpenAssignDialog] = useState(false);
-    const { data: users, isLoading: usersLoading, error: usersError, isFetched: usersFetched } = getAllUserAndTrainerList();
-    const { data: assignedUsers, isLoading: assignedUsersLoading, error: assignedUsersError, isFetched: assignedUsersFetched } = getAssignedFormList(selectedProgram?.id);
+  const { data: users = [] } = getAllUserAndTrainerList()
+  const { data: assignedUsers = [] } = getAssignedFormList(selectedProgram?.id)
 
+  const filteredForms = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return forms || []
+    return (forms || []).filter(form => (form.form_name || '').toLowerCase().includes(q))
+  }, [forms, searchQuery])
 
-    const [showResponseDialog, setShowResponseDialog] = useState(false);
+  const openCreateModal = () => {
+    setSelectedForm(null)
+    setFormName('')
+    setModalMode('create')
+  }
 
-    const onAssignClick = (programId) => {
-        console.log("onAssignFormClick", programId);
-        setSelectedProgram(programId);
-        setOpenAssignDialog(true);
-    };
+  const openRenameModal = form => {
+    setSelectedForm(form)
+    setFormName(form.form_name || '')
+    setModalMode('rename')
+  }
 
-    const onAssignFormClick = (id) => {
-        console.log("onAssignFormClick", id);
-        setSelectedProgram(id);
-        setShowResponseDialog(true);
+  const handleSaveForm = () => {
+    if (modalMode === 'rename' && selectedForm) {
+      updateForm.mutate(
+        { id: selectedForm.id, form_name: formName },
+        {
+          onSuccess: () => {
+            setModalMode(null)
+            setFormName('')
+            setSelectedForm(null)
+          }
+        }
+      )
+    } else {
+      createForm.mutate(
+        { form_name: formName },
+        {
+          onSuccess: () => {
+            setModalMode(null)
+            setFormName('')
+          }
+        }
+      )
     }
+  }
 
-    const handleAssignConfirm = async (program_id, assignedId) => {
-        console.log("handleAssignConfirm", program_id, assignedId);
-        assignUser.mutate({ program_id, assignedId }, {
-            onSuccess: (data) => {
-                // setOpenAssignDialog(false);
-            },
-            onError: (error) => {
-                console.log(error);
-            },
-        });
-        // Logic for assigning program
-    };
+  const handleDelete = () => {
+    if (!selectedForm) return
+    deleteForm.mutate(selectedForm.id, {
+      onSuccess: () => {
+        setDeleteDialogOpen(false)
+        setSelectedForm(null)
+      }
+    })
+  }
 
-    const handleDeleteAssignee = (assignedId) => {
-        unassignUser.mutate(assignedId, {
-            onSuccess: (data) => {
-                // setOpenAssignDialog(false);
-            },
-            onError: (error) => {
-                console.log(error);
-            },
-        });
-    };
+  return (
+    <Box>
+      <PageHeader
+        title='Client Forms'
+        subtitle='Create onboarding questionnaires and check-in forms, assign them to clients, and review responses.'
+        actions={
+          <Tooltip title={isPackageExpired ? 'Package expired. Please renew to add new forms.' : ''}>
+            <span>
+              <Button
+                variant='contained'
+                startIcon={<AddRoundedIcon />}
+                onClick={openCreateModal}
+                disabled={isPackageExpired}
+              >
+                New Form
+              </Button>
+            </span>
+          </Tooltip>
+        }
+      />
 
+      <SearchToolbar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder='Search forms by name...'
+        totalCount={filteredForms.length}
+        countLabel={filteredForms.length === 1 ? 'form' : 'forms'}
+      />
 
-    const handleMenuOpen = (event, form) => {
-        setAnchorEl(event.currentTarget);
-        setSelectedForm(form);
-        //add the form nanme to the input field
-        setNewFormName(form.form_name);
-    };
-
-    const handleMenuClose = () => {
-        setAnchorEl(null);
-        setSelectedForm(null);
-    };
-
-    const handleDelete = async () => {
-        deleteForm.mutate(selectedForm.id, {
-            onSuccess: () => {
-                setDeleteDialogOpen(false);
-            }
-        });
-
-    };
-
-    const handleRename = async () => {
-
-        updateForm.mutate({ id: selectedForm.id, form_name: newFormName }, {
-            onSuccess: () => {
-                setRenameDialogOpen(false);
-                setNewFormName('');
-            }
-        });
-
-
-    };
-
-
-    const handleCreateNewForm = async () => {
-        createForm.mutate({ form_name: newFormName }, {
-            onSuccess: () => {
-                setNewFormDialogOpen(false);
-                setNewFormName('');
-            }
-        });
-    }
-
-
-    return (
-        <>
-
-
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <div>
-                    <Typography variant="h4" gutterBottom>
-                        Dynamic Forms
-                    </Typography>
-                </div>
-                <div>
-                    <Hidden smDown>
-                        <Tooltip title={isPackageExpired ? "Package expired. Please renew to add new forms." : ""}>
-                            <span>
-                                <Button
-                                    variant='contained'
-                                    color="primary"
-                                    startIcon={<AddIcon />}
-                                    onClick={() => setNewFormDialogOpen(true)}
-                                    disabled={isPackageExpired}
-                            >
-                                Create New Form
-                            </Button>
-                            </span>
-                        </Tooltip>
-                    </Hidden>
-                </div>
-            </div>
-
-
-
- {/* Add alert when no forms exist */}
- {forms.length === 0 && (
-                    <Box sx={{ mb: 3 }}>
-                        <Alert severity="info">
-                            No forms created yet. Click the "Create New Form" button to create one.
-                        </Alert>
-                    </Box>
-                )}
-
-                <List sx={{ width: '100%' }}>
-                    {forms.map((form) => (
-                        <ListItem
-                            key={form.id}
-                            divider
-                            sx={{
-                                flexDirection: { xs: 'column', sm: 'row' },
-                                alignItems: { xs: 'flex-start', sm: 'center' },
-                                py: { xs: 2, sm: 1 },
-                                px: { xs: 1, sm: 2 }
+      {filteredForms.length === 0 ? (
+        <EmptyState
+          icon={<DynamicFormRoundedIcon fontSize='large' />}
+          title={forms.length === 0 ? 'No forms created yet' : 'No matching forms'}
+          description={
+            forms.length === 0
+              ? 'Create intake or weekly check-in forms to collect structured updates from your clients.'
+              : 'Try a different search keyword.'
+          }
+          actionLabel={forms.length === 0 && !isPackageExpired ? 'Create First Form' : undefined}
+          onAction={forms.length === 0 && !isPackageExpired ? openCreateModal : undefined}
+        />
+      ) : (
+        <Grid container spacing={3}>
+          {filteredForms.map(form => {
+            const fieldCount = Array.isArray(form.form_data) ? form.form_data.length : 0
+            return (
+              <Grid item xs={12} sm={6} lg={4} key={form.id}>
+                <EntityCard
+                  title={form.form_name}
+                  description={`${fieldCount} ${fieldCount === 1 ? 'question' : 'questions'} configured in this form.`}
+                  icon={<DynamicFormRoundedIcon fontSize='small' />}
+                  accentColor='info.main'
+                  updatedAt={form.updated_at}
+                  onClick={() => navigateTo(`forms/${form.id}`)}
+                  menuItems={[
+                    { label: 'Edit Questions', onClick: () => navigateTo(`forms/${form.id}`) },
+                    { label: 'Rename', onClick: () => openRenameModal(form) },
+                    {
+                      label: 'Delete',
+                      onClick: () => {
+                        setSelectedForm(form)
+                        setDeleteDialogOpen(true)
+                      },
+                      color: 'error.main'
+                    }
+                  ]}
+                  actions={
+                    <>
+                      <Button
+                        size='small'
+                        variant='outlined'
+                        startIcon={<QuestionAnswerRoundedIcon fontSize='small' />}
+                        onClick={() => {
+                          setSelectedProgram(form)
+                          setShowResponseDialog(true)
+                        }}
+                        sx={{ flex: 1 }}
+                      >
+                        Responses
+                      </Button>
+                      <Tooltip title={isPackageExpired ? 'Package expired. Please renew to assign form.' : ''}>
+                        <span style={{ flex: 1, display: 'flex' }}>
+                          <Button
+                            fullWidth
+                            size='small'
+                            variant='contained'
+                            disabled={isPackageExpired}
+                            startIcon={<PersonAddAlt1RoundedIcon fontSize='small' />}
+                            onClick={() => {
+                              setSelectedProgram(form)
+                              setOpenAssignDialog(true)
                             }}
-                        >
-                            <ListItemText
-                                sx={{
-                                    cursor: 'pointer',
-                                    mb: { xs: 1, sm: 0 },
-                                    width: '100%'
-                                }}
-                                onClick={() => navigateTo(`forms/${form.id}`)}
-                                primary={
-                                    <Typography
-                                        variant='h6'
-                                        color='primary'
-                                        sx={{ fontSize: { xs: '1rem', sm: '1.25rem' } }}
-                                    >
-                                        {form.form_name}
-                                    </Typography>
-                                }
-                                secondary={
-                                    <Typography
-                                        variant="body2"
-                                        sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}
-                                    >
-                                        Last updated: {new Date(form.updated_at).toLocaleString()}
-                                    </Typography>
-                                }
-                            />
-                            <Box
-                                sx={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    width: { xs: '100%', sm: 'auto' },
-                                    mt: { xs: 1, sm: 0 }
-                                }}
-                            >
-                                <Button
-                                    size='small'
-                                    variant="contained"
-                                    onClick={() => onAssignFormClick(form)}
-                                    sx={{
-                                        mr: { xs: 1, sm: 2 },
-                                        fontSize: { xs: '0.75rem', sm: '0.875rem' }
-                                    }}
-                                >
-                                    <AssignmentIndIcon sx={{ mr: 0.5, fontSize: { xs: '1rem', sm: '1.25rem' } }} />
-                                    Responses
-                                </Button>
-                                <Tooltip title={isPackageExpired ? "Package expired. Please renew to assign form." : ""} arrow>
-                                    <span>
-                                        <Button
-                                            disabled={isPackageExpired}
-                                            size='small'
-                                            variant="contained"
-                                            onClick={() => onAssignClick(form)}
-                                    sx={{
-                                        mr: { xs: 1, sm: 2 },
-                                        fontSize: { xs: '0.75rem', sm: '0.875rem' }
-                                    }}
-                                >
-                                    <AssignmentIndIcon sx={{ mr: 0.5, fontSize: { xs: '1rem', sm: '1.25rem' } }} />
-                                    Assign
-                                </Button>
-                                </span>
-                                </Tooltip>
-                                <IconButton
-                                    edge="end"
-                                    onClick={(event) => handleMenuOpen(event, form)}
-                                    sx={{ p: { xs: 0.5, sm: 1 } }}
-                                >
-                                    <MoreVertIcon sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' } }} />
-                                </IconButton>
-                            </Box>
-                        </ListItem>
-                    ))}
-                </List>
+                          >
+                            Assign
+                          </Button>
+                        </span>
+                      </Tooltip>
+                    </>
+                  }
+                />
+              </Grid>
+            )
+          })}
+        </Grid>
+      )}
 
-                <Menu
-                    anchorEl={anchorEl}
-                    open={Boolean(anchorEl)}
-                    onClose={handleMenuClose}
-                >
-                    <MenuItem onClick={() => setRenameDialogOpen(true)}>
-                        <EditIcon fontSize="small" style={{ marginRight: '8px' }} />
-                        Rename
-                    </MenuItem>
-                    <MenuItem onClick={() => setDeleteDialogOpen(true)}>
-                        <DeleteIcon fontSize="small" style={{ marginRight: '8px' }} />
-                        Delete
-                    </MenuItem>
-                </Menu>
+      <FormModal
+        open={Boolean(modalMode)}
+        onClose={() => setModalMode(null)}
+        onSubmit={handleSaveForm}
+        loading={createForm.isLoading || updateForm.isLoading}
+        submitDisabled={!formName.trim()}
+        submitLabel={modalMode === 'rename' ? 'Save Name' : 'Create Form'}
+        title={modalMode === 'rename' ? 'Rename Form' : 'New Client Form'}
+        subtitle={
+          modalMode === 'rename'
+            ? 'Update the display name for this form'
+            : 'Give your form a name — then add questions in the builder'
+        }
+        icon={<DynamicFormRoundedIcon fontSize='small' />}
+      >
+        <Stack spacing={2.5}>
+          {modalMode === 'create' && (
+            <Box>
+              <Typography variant='caption' color='text.secondary' fontWeight={600} display='block' mb={1}>
+                QUICK TEMPLATES
+              </Typography>
+              <Stack direction='row' spacing={1} flexWrap='wrap' useFlexGap>
+                {FORM_TEMPLATES.map(label => (
+                  <Chip
+                    key={label}
+                    label={label}
+                    size='small'
+                    variant={formName === label ? 'filled' : 'outlined'}
+                    color='primary'
+                    clickable
+                    onClick={() => setFormName(label)}
+                  />
+                ))}
+              </Stack>
+            </Box>
+          )}
 
-                <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)}>
-                    <DialogTitle>Confirm Delete</DialogTitle>
-                    <DialogContent>
-                        Are you sure you want to delete "{selectedForm?.form_name}"?
-                    </DialogContent>
-                    <DialogActions>
-                        <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
-                        <Button onClick={handleDelete} color="error">Delete</Button>
-                    </DialogActions>
-                </Dialog>
+          <TextField
+            autoFocus
+            label='Form Name'
+            placeholder='e.g., Client Onboarding Intake'
+            fullWidth
+            value={formName}
+            onChange={e => setFormName(e.target.value)}
+          />
+        </Stack>
+      </FormModal>
 
-                <Dialog open={renameDialogOpen} onClose={() => setRenameDialogOpen(false)}>
-                    <DialogTitle>Rename Form</DialogTitle>
-                    <DialogContent>
-                        <TextField
-                            autoFocus
-                            margin="dense"
-                            label="New Form Name"
-                            type="text"
-                            fullWidth
-                            value={newFormName}
-                            onChange={(e) => setNewFormName(e.target.value)}
-                        />
-                    </DialogContent>
-                    <DialogActions>
-                        <Button onClick={() => setRenameDialogOpen(false)}>Cancel</Button>
-                        <Button onClick={handleRename} color="primary">Rename</Button>
-                    </DialogActions>
-                </Dialog>
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        onClose={() => setDeleteDialogOpen(false)}
+        onConfirm={handleDelete}
+        title='Delete Form'
+        description={`Are you sure you want to delete "${selectedForm?.form_name}"?`}
+        confirmLabel='Delete'
+        loading={deleteForm.isLoading}
+      />
 
-                <Dialog open={newFormDialogOpen} onClose={() => setNewFormDialogOpen(false)}>
-                    <DialogTitle>Create New Form</DialogTitle>
-                    <DialogContent>
-                        <TextField
-                            autoFocus
-                            margin="dense"
-                            label="Form Name"
-                            type="text"
-                            fullWidth
-                            value={newFormName}
-                            onChange={(e) => setNewFormName(e.target.value)}
-                        />
-                    </DialogContent>
-                    <DialogActions>
-                        <Button onClick={() => setNewFormDialogOpen(false)}>Cancel</Button>
-                        <Button onClick={handleCreateNewForm} color="primary">Create</Button>
-                    </DialogActions>
-                </Dialog>
+      {selectedProgram?.id && (
+        <AssignDialog
+          name='Form'
+          isLoading={assignUser.status === 'pending' || unassignUser.status === 'pending'}
+          programId={selectedProgram.id}
+          open={openAssignDialog}
+          onAssign={(program_id, assignedId) => assignUser.mutate({ program_id, assignedId })}
+          onUnassign={assignedId => unassignUser.mutate(assignedId)}
+          onClose={() => setOpenAssignDialog(false)}
+          users={users}
+          assignedUsers={assignedUsers}
+        />
+      )}
 
+      {selectedProgram?.id && (
+        <ResponseDialouge
+          name='Form'
+          formConfig={selectedProgram.form_data}
+          formId={selectedProgram.id}
+          open={showResponseDialog}
+          onClose={() => setShowResponseDialog(false)}
+          users={users}
+        />
+      )}
+    </Box>
+  )
+}
 
-                <Hidden mdUp>
-                    <FloatBarAction
-                        name={"Form"}
-                        handleClick={() => setNewFormDialogOpen(true)}
-                    />
-                </Hidden>
-
-            {/* 
-            <AssignDialougeForm
-                name={"Form"}
-                programId={selectedForm?.id}
-                open={openAssignDialog}
-                onAssign={handleAssignConfirm}
-                onAssignLoading={assignUser?.isLoading}
-                onUnassignLoading={unassignUser.isLoading}
-                onUnassign={handleDeleteAssignee}
-                onClose={() => setOpenAssignDialog(false)}
-                users={users}
-                assignedUsers={assignedUsers}
-            /> */}
-
-            {selectedProgram?.id && <AssignDialog
-                name={"Form New"}
-                isLoading={assignUser.status === "pending" || unassignUser.status === "pending"}
-                programId={selectedProgram?.id}
-                open={openAssignDialog}
-                onAssign={handleAssignConfirm}
-                onAssignLoading={assignUser.isLoading}
-                onUnassignLoading={unassignUser.isLoading}
-                onUnassign={handleDeleteAssignee}
-                onClose={() => setOpenAssignDialog(false)}
-                users={users}
-                assignedUsers={assignedUsers}
-
-            />}
-
-            {selectedProgram?.id && <ResponseDialouge
-                name={"Form"}
-                formConfig={selectedProgram?.form_data}
-                formId={selectedProgram?.id}
-                open={showResponseDialog}
-                onClose={() => setShowResponseDialog(false)}
-                users={users}
-            />}
-
-        </>
-    );
-};
-
-export default DynamicFormsList;
+export default DynamicFormsList

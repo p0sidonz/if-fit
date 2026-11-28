@@ -1,101 +1,209 @@
-import React, { useState, useCallback, useEffect } from "react";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import SearchIcon from "@mui/icons-material/Search";
-import { useSearchForFood, useGetFoodById, useGetMealList, useCreateNewMeal, useAddFoodToMeal, useUpdateMealFood, useDeleteMeal, useDeleteFood, useUpdateMeal, useCreateCustomFood, useGetCustomFoods } from "./hooks/useDiet";
-import EditFoodDialog from "./EditFoodDialog";
-import Tooltip from '@mui/material/Tooltip';
-import axios from "../../utils/axios";
-import { toast } from "react-hot-toast";
-
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/router'
 import {
-  InputAdornment,
   Box,
-  Container,
-  Grid,
+  Button,
   Card,
   CardContent,
-  Typography,
+  Chip,
+  CircularProgress,
+  Collapse,
   Dialog,
-  DialogTitle,
-  DialogContent,
   DialogActions,
-  TextField,
-  Button,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
+  DialogContent,
+  DialogTitle,
+  Divider,
   Drawer,
+  FormControl,
+  Grid,
+  IconButton,
+  InputAdornment,
+  InputLabel,
   List,
   ListItem,
   ListItemText,
-  Checkbox,
-  TableSortLabel,
-  CircularProgress,
-  FormControl,
-  InputLabel,
-  Select,
   MenuItem,
-  CardActionArea,
-  Collapse,
-  IconButton,
-  Hidden,
-  Divider,
-  Chip,
+  Paper,
+  Select,
+  Stack,
+  Tab,
   Tabs,
-  Tab
-} from "@mui/material";
-import NutritionValueDisplay from "./NutritionValueDisplay";
-import LoadingButton from "@mui/lab/LoadingButton";
-import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
-import ModeEditIcon from '@mui/icons-material/ModeEdit';
-import { ExpandMore as ExpandMoreIcon, Edit as EditIcon, Delete as DeleteIcon, Add as AddIcon } from '@mui/icons-material';
-import { styled } from '@mui/system';
-import MobileDietMeal from './MobileDietMeal';
-import { FloatBarAction } from "../components/FloatBarAction";
-import FoodChart from "./components/FoodChart";
-import FoodSummaryInfo from "./components/FoodSummaryInfo";
-import CustomFoodForm from "./components/CustomFoodForm";
-const DietMeals = (props) => {
-  console.log("props.param", props.param)
+  TextField,
+  Tooltip,
+  Typography
+} from '@mui/material'
+import AddRoundedIcon from '@mui/icons-material/AddRounded'
+import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded'
+import BarChartRoundedIcon from '@mui/icons-material/BarChartRounded'
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
+import LoadingButton from '@mui/lab/LoadingButton'
+import debounce from 'lodash/debounce'
+import { toast } from 'react-hot-toast'
+import axios from '../../utils/axios'
+import {
+  useAddFoodToMeal,
+  useCreateCustomFood,
+  useCreateNewMeal,
+  useDeleteFood,
+  useDeleteMeal,
+  useGetCustomFoods,
+  useGetMealList,
+  useSearchForFood,
+  useUpdateMeal,
+  useUpdateMealFood
+} from './hooks/useDiet'
+import EditFoodDialog from './EditFoodDialog'
+import NutritionValueDisplay from './NutritionValueDisplay'
+import MobileDietMeal from './MobileDietMeal'
+import FoodChart from './components/FoodChart'
+import FoodSummaryInfo from './components/FoodSummaryInfo'
+import CustomFoodForm from './components/CustomFoodForm'
+import PageHeader from '../components/PageHeader'
+import ConfirmDialog from '../components/ConfirmDialog'
+import EmptyState from '../components/EmptyState'
+import FormModal from '../components/FormModal'
+import RestaurantRoundedIcon from '@mui/icons-material/RestaurantRounded'
 
-  const [foodId, setFoodId] = useState(null);
-  const [meals, setMeals] = useState([]);
-  const [newMeal, setNewMeal] = useState({ title: "", description: "" });
-  const [updateMeal, setUpdateMeal] = useState({ title: "", description: "" });
-  const [selectedMeal, setSelectedMeal] = useState(null);
-  const [foodSearch, setFoodSearch] = useState("");
-  const [selectedFood, setSelectedFood] = useState(null);
-  const [servingData, setServingData] = useState({}); // [ { id: 1, name: 'serving name', quantity: 100, unit: 'g' }
-  const [open, setOpen] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [searchResults, setSearchResults] = useState([]);
-  const { mutateAsync: createnNewMeal, isLoading: newMealLoading, error: newMealError, } = useCreateNewMeal();
-  const { mutateAsync: addFoodToMeal, isLoading: addFoodToMealLoading, error: addFoodToMealError, } = useAddFoodToMeal();
-  const { mutateAsync: updateMealFood, isLoading: updateMealFoodLoading, error: updateMealFoodError, } = useUpdateMealFood();
-  const { mutateAsync: updateMeals, isLoading: updateMealLoading, error: updateMealError, } = useUpdateMeal();
-  const { mutateAsync: deleteMeal, isLoading: deleteMealLoading, error: deleteMealError, } = useDeleteMeal();
-  const { mutateAsync: deleteFood, isLoading: deleteFoodLoading, error: deleteFoodError, } = useDeleteFood();
-  const [selectedMealDelete, setSelectedMealDelete] = useState(null);
-  const [selectedFoodDelete, setSelectedFoodDelete] = useState(null);
-  const { data: mealList, isLoading, error, refetch } = useGetMealList(props.param);
-  //not surre about this
-  const [showOtherData, setShowOtherData] = useState([]);
+const getFoodMacros = food => {
+  let servingValues
+  if (food.is_custom) {
+    servingValues = food.custom_serving
+  } else if (food.serving_id?.includes('custom')) {
+    servingValues = food.foodInfo?.servings?.serving?.[0]
+  } else {
+    servingValues = food.foodInfo?.servings?.serving?.find(
+      serve => serve.serving_id === food.serving_id || serve.serving_id === JSON.stringify(food.serving_id)
+    )
+  }
 
-  {/* Food edit */ }
-  const [openFoodEdit, setOpenFoodEdit] = useState(false);
-  const [selectedServingdForEdit, setselectedServingdForEdit] = useState(null);
+  return {
+    calories: Number(servingValues?.calories) || 0,
+    protein: Number(servingValues?.protein) || 0,
+    carbohydrate: Number(servingValues?.[food.is_custom ? 'carbs' : 'carbohydrate'] ?? servingValues?.carbohydrate) || 0,
+    fat: Number(servingValues?.fat) || 0
+  }
+}
 
-  {/* delete food  */ }
-  const [openDeleteFood, setOpenDeleteFood] = useState(false);
-  const [openDelete, setOpenDelete] = useState(false);
+const MealCard = ({
+  meal,
+  onSelectForAddFood,
+  onEditMeal,
+  onDeleteMeal,
+  handleEditFood,
+  handleDeleteFoodModal
+}) => {
+  const [showChart, setShowChart] = useState(false)
 
-  {/* edit meal  */ }
-  const [openEditMeal, setOpenEditMeal] = useState(false);
+  const totals = useMemo(() => {
+    return (meal?.Diet_Meals_FoodList || []).reduce(
+      (acc, food) => {
+        const m = getFoodMacros(food)
+        acc.calories += m.calories
+        acc.protein += m.protein
+        acc.carbohydrate += m.carbohydrate
+        acc.fat += m.fat
+        return acc
+      },
+      { calories: 0, protein: 0, carbohydrate: 0, fat: 0 }
+    )
+  }, [meal?.Diet_Meals_FoodList])
 
-  const [isCustomFood, setIsCustomFood] = useState(false);
+  return (
+    <Card variant='outlined' sx={{ borderRadius: 2.5 }}>
+      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          justifyContent='space-between'
+          alignItems={{ xs: 'flex-start', sm: 'center' }}
+          gap={1.5}
+          mb={2}
+        >
+          <Box>
+            <Typography variant='h6' fontWeight={700}>
+              {meal.title}
+            </Typography>
+            {meal.description && (
+              <Typography variant='body2' color='text.secondary'>
+                {meal.description}
+              </Typography>
+            )}
+          </Box>
+
+          <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap'>
+            <Tooltip title='Toggle macro chart'>
+              <IconButton size='small' onClick={() => setShowChart(v => !v)} color={showChart ? 'primary' : 'default'}>
+                <BarChartRoundedIcon fontSize='small' />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title='Edit meal'>
+              <IconButton size='small' onClick={() => onEditMeal(meal)}>
+                <EditOutlinedIcon fontSize='small' />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title='Delete meal'>
+              <IconButton size='small' color='error' onClick={() => onDeleteMeal(meal)}>
+                <DeleteOutlineRoundedIcon fontSize='small' />
+              </IconButton>
+            </Tooltip>
+            <Button
+              size='small'
+              variant='contained'
+              startIcon={<AddRoundedIcon />}
+              onClick={() => onSelectForAddFood(meal)}
+            >
+              Add Food
+            </Button>
+          </Stack>
+        </Stack>
+
+        <Stack direction='row' spacing={1} flexWrap='wrap' useFlexGap sx={{ mb: 2 }}>
+          <Chip size='small' color='error' variant='outlined' label={`${Math.round(totals.calories)} kcal`} />
+          <Chip size='small' color='success' variant='outlined' label={`Protein: ${Math.round(totals.protein * 10) / 10}g`} />
+          <Chip size='small' color='primary' variant='outlined' label={`Carbs: ${Math.round(totals.carbohydrate * 10) / 10}g`} />
+          <Chip size='small' color='warning' variant='outlined' label={`Fat: ${Math.round(totals.fat * 10) / 10}g`} />
+        </Stack>
+
+        <Collapse in={showChart} unmountOnExit>
+          <Box sx={{ mb: 2, p: 2, borderRadius: 2, bgcolor: 'action.hover' }}>
+            <FoodChart mealData={meal.Diet_Meals_FoodList} />
+          </Box>
+        </Collapse>
+
+        <MobileDietMeal
+          meal={meal}
+          data={meal.Diet_Meals_FoodList}
+          handleEditFood={handleEditFood}
+          handleDeleteFoodModal={handleDeleteFoodModal}
+        />
+      </CardContent>
+    </Card>
+  )
+}
+
+const DietMeals = props => {
+  const router = useRouter()
+  const [foodId, setFoodId] = useState(null)
+  const [meals, setMeals] = useState([])
+  const [mealModalMode, setMealModalMode] = useState(null) // 'create' | 'edit' | null
+  const [mealForm, setMealForm] = useState({ title: '', description: '' })
+  const [selectedMeal, setSelectedMeal] = useState(null)
+
+  const [foodSearch, setFoodSearch] = useState('')
+  const [selectedFood, setSelectedFood] = useState(null)
+  const [servingData, setServingData] = useState({})
+  const [selectedServing, setSelectedServing] = useState(null)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [drawerTab, setDrawerTab] = useState(0) // 0: Search | 1: My Custom | 2: Create Custom
+  const [searchResults, setSearchResults] = useState([])
+
+  const [openFoodEdit, setOpenFoodEdit] = useState(false)
+  const [selectedServingForEdit, setSelectedServingForEdit] = useState(null)
+  const [selectedMealDelete, setSelectedMealDelete] = useState(null)
+  const [selectedFoodDelete, setSelectedFoodDelete] = useState(null)
+
   const [customFood, setCustomFood] = useState({
     name: '',
     protein: '',
@@ -104,459 +212,202 @@ const DietMeals = (props) => {
     fiber: '',
     calories: '',
     serving_description: ''
-  });
+  })
 
-  const createCustomFood = useCreateCustomFood();
+  const { data: mealList, isLoading, refetch } = useGetMealList(props.param)
+  const { data: customFoods = [], isLoading: isLoadingCustomFoods } = useGetCustomFoods()
+  const fetchTheFood = useSearchForFood(foodSearch)
 
-  const [customFoodsList, setCustomFoodsList] = useState([]);
+  const { mutateAsync: createNewMeal, isLoading: newMealLoading } = useCreateNewMeal()
+  const { mutateAsync: updateMeals, isLoading: updateMealLoading } = useUpdateMeal()
+  const { mutateAsync: deleteMeal, isLoading: deleteMealLoading } = useDeleteMeal()
+  const { mutateAsync: addFoodToMeal } = useAddFoodToMeal()
+  const { mutateAsync: updateMealFood } = useUpdateMealFood()
+  const { mutateAsync: deleteFood, isLoading: deleteFoodLoading } = useDeleteFood()
+  const createCustomFood = useCreateCustomFood()
 
-  const { data: customFoods, isLoading: isLoadingCustomFoods } = useGetCustomFoods();
-
-  const [customFoodTab, setCustomFoodTab] = useState(0);
-
-  useEffect(() => { 
-    refetch()
-   }, [props.param]);
-
-  const handleEditMealInfo = (meal) => {
-    setOpenEditMeal(true);
-    setSelectedMeal(meal);
-    setUpdateMeal({ title: meal.title, description: meal.description });
-  }
-
-  const handleupdateMeal = async () => {
-    try {
-      await updateMeals({
-        meal_id: selectedMeal.id,
-        title: updateMeal.title,
-        description: updateMeal.description,
-      });
-      setOpenEditMeal(false);
-
-    } catch (error) {
-      console.error('Error updating meal:', error);
-      setOpenEditMeal(false);
-    }
-  }
-
-  const handleDeleteFoodModal = (food) => {
-    console.log("Selected handleDeleteFoodlModal:", food)
-    setSelectedFoodDelete(food)
-    setOpenDeleteFood(true);
-  }
-
-
-  const handleDeleteMealModal = (meal) => {
-    setSelectedMealDelete(meal)
-    setOpenDelete(true);
-  }
-
-  const handleDeleteMeal = async () => {
-    try {
-      await deleteMeal({
-        meal_id: selectedMealDelete.id,
-      });
-      setSelectedMealDelete(null)
-      setOpenDelete(false);
-    } catch (error) {
-      setSelectedMealDelete(null)
-      setOpenDelete(false);
-      console.error('Error deleting meal:', error);
-    }
-
-  }
+  useEffect(() => {
+    if (props.param) refetch()
+  }, [props.param, refetch])
 
   useEffect(() => {
     if (!isLoading && mealList) {
-      console.log("Loading meals", mealList);
-      setMeals(mealList);
+      setMeals(mealList)
     }
-  }, [mealList]);
+  }, [mealList, isLoading])
 
-  //severing select
-  const [selectedServing, setSelectedServing] = useState(null);
+  const dailyTotals = useMemo(() => {
+    return (meals || []).reduce(
+      (acc, meal) => {
+        ;(meal?.Diet_Meals_FoodList || []).forEach(food => {
+          const m = getFoodMacros(food)
+          acc.calories += m.calories
+          acc.protein += m.protein
+          acc.carbs += m.carbohydrate
+          acc.fat += m.fat
+        })
+        return acc
+      },
+      { calories: 0, protein: 0, carbs: 0, fat: 0 }
+    )
+  }, [meals])
 
-  const fetchTheFood = useSearchForFood(foodSearch);
-
-  // const foodById = useGetFoodById(foodId);
-
-
-
-
-  const handleEditFood = (food, activeServings) => {
-    setOpenFoodEdit(true);
-    setSelectedFood(food);
-    setselectedServingdForEdit(activeServings);
+  const handleSaveMeal = async () => {
+    try {
+      if (mealModalMode === 'edit' && selectedMeal) {
+        await updateMeals({
+          meal_id: selectedMeal.id,
+          title: mealForm.title,
+          description: mealForm.description
+        })
+      } else {
+        await createNewMeal({
+          ...mealForm,
+          diet_id: props.param
+        })
+      }
+      setMealModalMode(null)
+      setMealForm({ title: '', description: '' })
+    } catch (error) {
+      console.error('Error saving meal:', error)
+    }
   }
 
+  const handleDeleteMeal = async () => {
+    if (!selectedMealDelete) return
+    try {
+      await deleteMeal({ meal_id: selectedMealDelete.id })
+      setSelectedMealDelete(null)
+    } catch (error) {
+      console.error('Error deleting meal:', error)
+    }
+  }
 
+  const handleDeleteFoodFromMeal = async () => {
+    if (!selectedFoodDelete) return
+    try {
+      await deleteFood(selectedFoodDelete)
+      setSelectedFoodDelete(null)
+    } catch (error) {
+      console.error('Error deleting food:', error)
+    }
+  }
 
-  const handleSaveEditServing = async (data) => {
-    //save the edited serving
-    setOpenFoodEdit(false);
-    console.log("Selected meal:", data);
+  const handleEditFood = (food, activeServings) => {
+    setSelectedFood(food)
+    setSelectedServingForEdit(activeServings)
+    setOpenFoodEdit(true)
+  }
+
+  const handleSaveEditServing = async data => {
+    setOpenFoodEdit(false)
     try {
       await updateMealFood({
         meal_id: selectedFood.id,
         is_custom: true,
-        custom_serving: data,
-      });
-
+        custom_serving: data
+      })
     } catch (error) {
-      console.error('Error adding food to  meal:', error);
-    }
-  }
-  const handleAddMeal = async () => {
-    // setMeals([...meals, { ...newMeal, id: meals.length + 1, foodList: [] }]);
-
-    try {
-      await createnNewMeal({
-        ...newMeal,
-        diet_id: props.param,
-      });
-      setNewMeal({ title: "", description: "" });
-      setOpen(false);
-    } catch (error) {
-      console.error('Error creating meal:', error);
-    }
-
-  };
-
-  const handleAddFoodToMeal = async () => {
-
-    if (selectedMeal && selectedServing) {
-      try {
-        await addFoodToMeal({
-          meal_id: selectedMeal.id,
-          food_id: foodId,
-          serving_id: selectedServing.serving_id,
-        });
-
-      } catch (error) {
-        console.error('Error adding food to  meal:', error);
-      }
-      //clear the selected food
-      // setMeals(updatedMeals);
-      // setSelectedServing(null);
-      setDrawerOpen(false); // Close the drawer after adding the food
-      setSelectedFood(null); // Reset selected food after adding
-    }
-  };
-
-  const handleAddFoodToMealCustom = async (newServing) => {
-    console.log("newSe324234rving", newServing)
-    if (selectedMeal && selectedServing) {
-      try {
-        await addFoodToMeal({
-          meal_id: selectedMeal.id,
-          food_id: foodId,
-          serving_id: selectedServing.serving_id,
-          is_custom: true,
-          custom_serving: newServing,
-        });
-
-      } catch (error) {
-        console.error('Error adding food to  meal:', error);
-      }
-      //clear the selected food
-      // setMeals(updatedMeals);
-      // setSelectedServing(null);
-      setDrawerOpen(false); // Close the drawer after adding the food
-      setSelectedFood(null); // Reset selected food after adding
-    }
-  };
-
-
-
-  const handleDeleteFoodFromMeal = () => {
-    try {
-      deleteFood(selectedFoodDelete);
-      setOpenDeleteFood(false);
-
-    } catch (error) {
-      console.error('Error deleting food:', error);
-      setOpenDeleteFood(false);
-
-
-    }
-  };
-
-  const fetchFood = async (query) => {
-    try {
-      const result = await fetchTheFood.refetch(query);
-      setSearchResults(result?.data || []);
-      // Do something with the result
-    } catch (error) {
-      console.error("Error searching for food:", error);
-    }
-  };
-
-  const handleSearchById = async (foodId) => {
-    try {
-      const result = await axios.get(`misc/food-id/${foodId}`);
-      return result?.data.data || {};
-    } catch (error) {
-      console.error("Error fetching food by ID:", error);
-      toast.error(`${error.message} ${error.response?.data?.message || ""}`, {
-        duration: 4000,
-      });
-      throw error;
-
-
+      console.error('Error updating food serving:', error)
     }
   }
 
-
-
-  const handleOnclickSelectedFood = async (newFoodId) => {
-    setFoodId(newFoodId);
-    // Refetch the food data by ID
-    const result = await handleSearchById(newFoodId);
-    console.log("Data from foodById:", result);
-    setServingData(result || {});
-  };
-
-  const debounce = (func, wait) => {
-    let timeout;
-    return (...args) => {
-      clearTimeout(timeout);
-      timeout = setTimeout(() => func(...args), wait);
-    };
-  };
+  const fetchFood = async query => {
+    try {
+      const result = await fetchTheFood.refetch(query)
+      setSearchResults(result?.data || [])
+    } catch (error) {
+      console.error('Error searching for food:', error)
+    }
+  }
 
   const debouncedFetchFood = useCallback(
-    debounce((query) => {
-      if (query.trim()) {
-        fetchFood(query);
+    debounce(query => {
+      if (query.trim().length >= 3) {
+        fetchFood(query)
       } else {
-        setSearchResults([]);
+        setSearchResults([])
       }
-    }, 500),
+    }, 450),
     []
-  );
+  )
 
-  const handleSearchFood = (value) => {
-    setFoodSearch(value);
-    debouncedFetchFood(value);
-  };
+  const handleSearchFood = value => {
+    setFoodSearch(value)
+    debouncedFetchFood(value)
+  }
 
-  const handleServingsChange = (e) => {
-    const value = e.target.value;
-    //find the serving data
-    const serving = servingData.servings.serving.find(
-      (serve) => serve.serving_id === value
-    );
-    setSelectedServing(serving);
-  };
-
-  const ExpandMore = styled((props) => {
-    const { expand, ...other } = props;
-    return <IconButton {...other} />;
-  })(({ theme, expand }) => ({
-    transform: !expand ? 'rotate(0deg)' : 'rotate(180deg)',
-    marginLeft: 'auto',
-    transition: theme.transitions.create('transform', {
-      duration: theme.transitions.duration.shortest,
-    }),
-  }));
+  const handleSelectFoodResult = async newFoodId => {
+    setFoodId(newFoodId)
+    try {
+      const result = await axios.get(`misc/food-id/${newFoodId}`)
+      const data = result?.data?.data || {}
+      setServingData(data)
+      setSelectedServing(data?.servings?.serving?.[0] || null)
+    } catch (error) {
+      toast.error(`${error.message} ${error.response?.data?.message || ''}`)
+    }
+  }
 
   const handleCloseDrawer = () => {
-    console.log("Close Drawer");
-    setSelectedFood(null);
-    setFoodId(null);
-    setSelectedServing(null);
-    setServingData({});
-    setSearchResults([]);
-    setDrawerOpen(false);
-    setFoodSearch("");
-
+    setSelectedFood(null)
+    setFoodId(null)
+    setSelectedServing(null)
+    setServingData({})
+    setSearchResults([])
+    setFoodSearch('')
+    setDrawerOpen(false)
   }
 
-  const handleOpenDrawer = () => {
-    setDrawerOpen(true);
-
-  }
-
-
-
-  const MealCard = ({ meal, chart }) => {
-    const [expanded, setExpanded] = useState(false);
-
-
-    const handleExpandClick = () => {
-      setExpanded(!expanded);
-    };
-
-
-    return (
-
-      <Grid key={meal.id}>
-        <Card onClick={() => setSelectedMeal(meal)}>
-          <CardContent>
-            <Grid
-              sx={{ display: "flex", justifyContent: "space-between" }}
-            >
-              <Typography variant="h5">{meal.title}</Typography>
-              <ExpandMore
-                expand={expanded}
-                onClick={handleExpandClick}
-                aria-expanded={expanded}
-                aria-label="show more"
-              >
-                <ExpandMoreIcon />
-              </ExpandMore>
-
-
-
-            </Grid>
-
-            {/* Add meal totals here */}
-            <Grid container spacing={1} sx={{ mt: 1, mb: 1 }}>
-              {['calories', 'protein', 'carbohydrate', 'fat'].map((nutrient) => {
-                const total = meal.Diet_Meals_FoodList.reduce((sum, food) => {
-                  let servingValues;
-                  
-                  // Add console.log to debug the food object
-                  console.log('Processing food:', {
-                    food_name: food.foodInfo?.food_name,
-                    serving_id: food.serving_id,
-                    is_custom: food.is_custom,
-                    custom_serving: food.custom_serving,
-                    foodInfo: food.foodInfo
-                  });
-
-                  if (food.is_custom) {
-                    servingValues = food.custom_serving;
-                    console.log('Using custom_serving values:', servingValues);
-                  } else if (food.serving_id?.includes('custom')) { 
-                    servingValues = food.foodInfo?.servings?.serving[0];
-                    console.log('Using custom serving_id values:', servingValues);
-                  } else {
-                    // For regular foods, first try exact match, then fallback to string comparison
-                    const serving = food.foodInfo?.servings?.serving?.find(
-                      serve => serve.serving_id === food.serving_id || 
-                              serve.serving_id === JSON.stringify(food.serving_id)
-                    );
-                    servingValues = serving;
-                    console.log('Using regular serving values:', servingValues);
-                  }
-
-                  // Map 'carbohydrate' to 'carbs' for custom foods if needed
-                  const nutrientKey = food.is_custom && nutrient === 'carbohydrate' ? 'carbs' : nutrient;
-                  const value = Number(servingValues?.[nutrientKey]) || 0;
-                  
-                  console.log(`Adding ${nutrientKey}: ${value} to sum: ${sum}`);
-                  return sum + value;
-                }, 0);
-
-                return (
-                  <Grid item xs={3} key={nutrient}>
-                    <Typography color="primary" variant="caption" align="center" display="block">
-                      {nutrient.charAt(0).toUpperCase() + nutrient.slice(1)}
-                    </Typography>
-                    <Typography variant="body2" align="center">
-                      {Math.round(total * 10) / 10}
-                    </Typography>
-                  </Grid>
-                );
-              })}
-            </Grid>
-
-            <Collapse in={expanded} timeout="auto" unmountOnExit>
-              <Box mt={2} display="flex" justifyContent="space-between" alignItems="center">
-                <Typography variant="body2" color="textSecondary" component="p">
-                  {meal.description}
-                </Typography>
-                <Box>
-                  <Tooltip title="Edit this meal">
-                    <IconButton size="small" onClick={() => handleEditMealInfo(meal)} aria-label="edit">
-                      <EditIcon color="primary" />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Delete this meal">
-                    <IconButton size="small" onClick={() => handleDeleteMealModal(meal)} aria-label="delete">
-                      <DeleteIcon color="error" />
-                    </IconButton>
-                  </Tooltip>
-                </Box>
-              </Box>
-              {chart}
-            </Collapse>
-
-            {/* <MealTable meal={meal} data={meal.Diet_Meals_FoodList} /> */}
-            <MobileDietMeal
-              handleEditFood={handleEditFood}
-              handleDeleteFoodModal={handleDeleteFoodModal}
-              meal={meal}
-              data={meal.Diet_Meals_FoodList}
-
-            />
-            {/* {JSON.stringify(meal.Diet_Meals_FoodList.servings.serving.filter((serve) => serve.serving_id === meal.Diet_Meals_FoodList.serving_id))} */}
-          </CardContent>
-          <CardActionArea>
-            <Grid container spacing={2} justifyContent="center" sx={{ py: 2 }}>
-              <Grid item>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  onClick={handleOpenDrawer}
-                >
-                  Add Food
-                </Button>
-
-              </Grid>
-            </Grid>
-          </CardActionArea>
-        </Card>
-
-
-
-      </Grid>
-    )
+  const handleChangeServing = async newServing => {
+    if (!selectedMeal || !selectedServing) return
+    try {
+      await addFoodToMeal({
+        meal_id: selectedMeal.id,
+        food_id: foodId,
+        serving_id: selectedServing.serving_id,
+        is_custom: true,
+        custom_serving: newServing
+      })
+      handleCloseDrawer()
+    } catch (error) {
+      console.error('Error adding food to meal:', error)
+    }
   }
 
   const handleAddCustomFood = async () => {
     try {
       const customServing = {
-        fat: customFood.fat|| "0.00",
-        sugar: "0.00",
-        sodium: "0",
-        protein: customFood.protein || "0.00",
-        calories: customFood.calories || "0",
+        fat: customFood.fat || '0.00',
+        sugar: '0.00',
+        sodium: '0',
+        protein: customFood.protein || '0.00',
+        calories: customFood.calories || '0',
         serving_id: `custom-${Date.now()}`,
-        cholesterol: "0",
-        carbohydrate: customFood.carbs || "0.00",
-        saturated_fat: "0.000",
-        number_of_units: "1.000",
-        metric_serving_unit: "g",
-        serving_description: customFood.serving_description || "100g serving",
-        metric_serving_amount: "100.000",
-        measurement_description: "serving",
-        fiber: customFood.fiber|| "0.00"
-      };
+        cholesterol: '0',
+        carbohydrate: customFood.carbs || '0.00',
+        saturated_fat: '0.000',
+        number_of_units: '1.000',
+        metric_serving_unit: 'g',
+        serving_description: customFood.serving_description || '100g serving',
+        metric_serving_amount: '100.000',
+        measurement_description: 'serving',
+        fiber: customFood.fiber || '0.00'
+      }
 
-      // Create the food data
-      const customFoodData = {
+      const result = await createCustomFood.mutateAsync({
         name: customFood.name,
         serving: customServing
-      };
+      })
 
-      // Call the mutation to create the custom food
-      const result = await createCustomFood.mutateAsync(customFoodData);
-      
-      // Set the food data with the returned data from the server
-      setFoodId(result.food_id);
+      setFoodId(result.food_id)
       setServingData({
         food_id: result.food_id,
         food_name: customFood.name,
         food_description: 'Custom food',
-        servings: {
-          serving: [result.serving]
-        }
-      });
-      setSelectedServing(result.serving);
-      
-      // Reset the form
+        servings: { serving: [result.serving] }
+      })
+      setSelectedServing(result.serving)
       setCustomFood({
         name: '',
         protein: '',
@@ -565,15 +416,14 @@ const DietMeals = (props) => {
         fiber: '',
         calories: '',
         serving_description: ''
-      });
-      setIsCustomFood(false);
+      })
     } catch (error) {
-      console.error('Error adding custom food:', error);
-      // Error handling is managed by the mutation
+      console.error('Error creating custom food:', error)
     }
-  };
+  }
 
-  const handleAddCustomFoodToMeal = async (food) => {
+  const handleAddCustomFoodToMeal = async food => {
+    if (!selectedMeal) return
     try {
       await addFoodToMeal({
         meal_id: selectedMeal.id,
@@ -581,125 +431,216 @@ const DietMeals = (props) => {
         custom_serving: food.servings.serving[0],
         serving_id: food.servings.serving[0].serving_id,
         is_custom: true
-      });
-      setDrawerOpen(false);
+      })
+      handleCloseDrawer()
     } catch (error) {
-      console.error('Error adding custom food to meal:', error);
+      console.error('Error adding custom food to meal:', error)
     }
-  };
-
-  const handleChangeServing = (newServing) => {
-   handleAddFoodToMealCustom(newServing)
-  };
+  }
 
   return (
-    <>
-      <Container>
-        <Grid container justifyContent="end">
-          <Hidden smDown>
-            <Button
-              sx={{ mb: 5 }}
-              variant="contained"
-              color="primary"
-              onClick={() => setOpen(true)}
-            >
-              Add Meal
-            </Button>
-          </Hidden>
+    <Box>
+      <PageHeader
+        title='Meal Builder'
+        subtitle='Organize daily meals, search foods, and adjust serving macros.'
+        onBack={() => router.push('/diet')}
+        actions={
+          <Button
+            variant='contained'
+            startIcon={<AddRoundedIcon />}
+            onClick={() => {
+              setSelectedMeal(null)
+              setMealForm({ title: '', description: '' })
+              setMealModalMode('create')
+            }}
+          >
+            Add Meal
+          </Button>
+        }
+      />
 
-        </Grid>
+      {/* Quick Daily Summary Strip */}
+      <Grid container spacing={2} sx={{ mb: 3 }}>
+        {[
+          { label: 'Meals', value: meals.length },
+          { label: 'Total Calories', value: `${Math.round(dailyTotals.calories)} kcal` },
+          { label: 'Total Protein', value: `${Math.round(dailyTotals.protein)}g` },
+          { label: 'Carbs / Fat', value: `${Math.round(dailyTotals.carbs)}g / ${Math.round(dailyTotals.fat)}g` }
+        ].map(stat => (
+          <Grid item xs={6} sm={3} key={stat.label}>
+            <Paper variant='outlined' sx={{ p: 2, borderRadius: 2 }}>
+              <Typography variant='caption' color='text.secondary'>
+                {stat.label}
+              </Typography>
+              <Typography variant='h6' fontWeight={700}>
+                {stat.value}
+              </Typography>
+            </Paper>
+          </Grid>
+        ))}
+      </Grid>
 
-        <Grid container justifyContent="center">
-          {meals.map((meal, index) => (
-            <Grid key={index} item sx={{ mb: 2 }} lg={12} md={12} xs={12} sm={12}>
-              <MealCard meal={meal} chart={<FoodChart mealData={meal.Diet_Meals_FoodList} />} />
-            </Grid>
-          ))}
-        </Grid>
-
-        <Drawer
-          PaperProps={{ sx: { maxHeight: "70%" } }}
-          anchor="bottom"
-          open={drawerOpen}
-          onClose={handleCloseDrawer}
-        >
-          {/* Header with Back Button */}
-          {foodId && (
-            <Button
-              sx={{ m: 2 }}
-              variant="text"
-              onClick={() => {
-                setSelectedServing(null);
-                setFoodId(null);
-                setSelectedFood(null);
+      {isLoading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+          <CircularProgress />
+        </Box>
+      ) : meals.length === 0 ? (
+        <EmptyState
+          title='No meals in this diet plan yet'
+          description='Add Breakfast, Lunch, Dinner, or Snacks and populate each meal with foods.'
+          actionLabel='Add First Meal'
+          onAction={() => {
+            setMealForm({ title: '', description: '' })
+            setMealModalMode('create')
+          }}
+        />
+      ) : (
+        <Stack spacing={2.5}>
+          {meals.map(meal => (
+            <MealCard
+              key={meal.id}
+              meal={meal}
+              onSelectForAddFood={m => {
+                setSelectedMeal(m)
+                setDrawerTab(0)
+                setDrawerOpen(true)
               }}
+              onEditMeal={m => {
+                setSelectedMeal(m)
+                setMealForm({ title: m.title, description: m.description || '' })
+                setMealModalMode('edit')
+              }}
+              onDeleteMeal={m => setSelectedMealDelete(m)}
+              handleEditFood={handleEditFood}
+              handleDeleteFoodModal={food => setSelectedFoodDelete(food)}
+            />
+          ))}
+        </Stack>
+      )}
+
+      {meals.length > 0 && (
+        <Card variant='outlined' sx={{ mt: 3, borderRadius: 2.5 }}>
+          <CardContent sx={{ p: 3 }}>
+            <FoodSummaryInfo mealsData={meals} />
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Food Selector Drawer */}
+      <Drawer
+        anchor='right'
+        open={drawerOpen}
+        onClose={handleCloseDrawer}
+        PaperProps={{ sx: { width: { xs: '100%', sm: 480 }, p: 3 } }}
+      >
+        <Stack direction='row' justifyContent='space-between' alignItems='center' mb={2}>
+          <Box>
+            <Typography variant='h6' fontWeight={700}>
+              Add Food {selectedMeal ? `to ${selectedMeal.title}` : ''}
+            </Typography>
+            <Typography variant='caption' color='text.secondary'>
+              Search database or pick a custom food
+            </Typography>
+          </Box>
+          <IconButton onClick={handleCloseDrawer} size='small'>
+            <CloseRoundedIcon fontSize='small' />
+          </IconButton>
+        </Stack>
+
+        <Divider sx={{ mb: 2 }} />
+
+        {foodId ? (
+          <Box>
+            <Button
+              size='small'
+              startIcon={<ArrowBackRoundedIcon />}
+              onClick={() => {
+                setSelectedServing(null)
+                setFoodId(null)
+                setSelectedFood(null)
+              }}
+              sx={{ mb: 2 }}
             >
-              <ArrowBackIcon sx={{ mr: 1 }} /> Back
+              Back to Search
             </Button>
-          )}
 
-          {/* Main Content */}
-          <Box sx={{ p: 2 }}>
-            {/* Step 1: Initial Options */}
-            {!foodId && !isCustomFood && (
-              <Grid container spacing={2}>
-                <Grid item xs={6}>
-                  <Button
-                    fullWidth
-                    variant="contained"
-                    onClick={() => handleSearchFood('')}
-                    startIcon={<SearchIcon />}
-                  >
-                    Search Food
-                  </Button>
-                </Grid>
-                <Grid item xs={6}>
-                  <Button
-                    fullWidth
-                    variant="outlined"
-                    onClick={() => setIsCustomFood(true)}
-                    startIcon={<AddIcon />}
-                  >
-                    Custom Food
-                  </Button>
-                </Grid>
-              </Grid>
+            <Typography variant='h6' fontWeight={700} gutterBottom>
+              {servingData.food_name}
+            </Typography>
+
+            <FormControl fullWidth size='small' sx={{ mb: 2 }}>
+              <InputLabel>Serving Size</InputLabel>
+              <Select
+                label='Serving Size'
+                value={selectedServing?.serving_id || ''}
+                onChange={e => {
+                  const found = servingData?.servings?.serving?.find(s => s.serving_id === e.target.value)
+                  setSelectedServing(found || null)
+                }}
+              >
+                {servingData?.servings?.serving?.map(serving => (
+                  <MenuItem key={serving.serving_id} value={serving.serving_id}>
+                    {serving.serving_description}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            {selectedServing && (
+              <NutritionValueDisplay
+                changeServing={handleChangeServing}
+                data={selectedServing}
+                otherData={servingData}
+                showOtherData={true}
+                hideSlider={false}
+                title='Add to Meal'
+              />
             )}
+          </Box>
+        ) : (
+          <>
+            <Tabs value={drawerTab} onChange={(_, v) => setDrawerTab(v)} sx={{ mb: 2 }}>
+              <Tab label='Search Foods' />
+              <Tab label='My Custom Foods' />
+              <Tab label='Create New' />
+            </Tabs>
 
-            {/* Step 2A: Food Search */}
-            {!foodId && !isCustomFood && (
-              <Box sx={{ mt: 2 }}>
+            {drawerTab === 0 && (
+              <Box>
                 <TextField
+                  autoFocus
+                  fullWidth
+                  size='small'
+                  placeholder='Type at least 3 characters (e.g. Chicken, Oats)...'
+                  value={foodSearch}
+                  onChange={e => handleSearchFood(e.target.value)}
                   InputProps={{
                     startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon />
+                      <InputAdornment position='start'>
+                        <SearchRoundedIcon fontSize='small' />
                       </InputAdornment>
-                    ),
+                    )
                   }}
-                  placeholder="Search foods..."
-                  value={foodSearch}
-                  onChange={(e) => handleSearchFood(e.target.value)}
-                  fullWidth
                 />
-                
-                <List sx={{ mt: 1, maxHeight: 300, overflow: 'auto' }}>
+                <List sx={{ mt: 1.5, maxHeight: '65vh', overflow: 'auto' }}>
                   {fetchTheFood.isLoading ? (
-                    <ListItem>
-                      <CircularProgress size={20} sx={{ mr: 2 }} />
-                      <ListItemText primary="Searching..." />
-                    </ListItem>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 2 }}>
+                      <CircularProgress size={20} />
+                      <Typography variant='body2'>Searching foods...</Typography>
+                    </Box>
+                  ) : searchResults.length === 0 ? (
+                    <Typography variant='body2' color='text.secondary' sx={{ p: 2, textAlign: 'center' }}>
+                      {foodSearch.trim().length < 3 ? 'Enter at least 3 letters to search.' : 'No matching foods found.'}
+                    </Typography>
                   ) : (
-                    searchResults?.map((food) => (
+                    searchResults.map(food => (
                       <ListItem
                         button
                         key={food.food_id}
-                        onClick={() => handleOnclickSelectedFood(food.food_id)}
+                        onClick={() => handleSelectFoodResult(food.food_id)}
+                        sx={{ borderRadius: 1.5, mb: 0.5 }}
                       >
-                        <ListItemText 
-                          primary={food.food_name}
-                          secondary={food.food_description}
-                        />
+                        <ListItemText primary={food.food_name} secondary={food.food_description} />
                       </ListItem>
                     ))
                   )}
@@ -707,255 +648,136 @@ const DietMeals = (props) => {
               </Box>
             )}
 
-            {/* Step 2B: Custom Foods */}
-            {!foodId && isCustomFood && (
-              <Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                  <IconButton 
-                    onClick={() => setIsCustomFood(false)}
-                    sx={{ mr: 1 }}
-                    aria-label="back to search"
-                  >
-                    <ArrowBackIcon />
-                  </IconButton>
-                  <Tabs
-                    value={customFoodTab}
-                    onChange={(e, newValue) => setCustomFoodTab(newValue)}
-                    sx={{ flex: 1 }}
-                  >
-                    <Tab label="My Custom Foods" />
-                    <Tab label="Create New" />
-                  </Tabs>
-                </Box>
-
-                {customFoodTab === 0 && (
-                  <List sx={{ maxHeight: 300, overflow: 'auto' }}>
-                    {isLoadingCustomFoods ? (
-                      <ListItem>
-                        <CircularProgress size={20} sx={{ mr: 2 }} />
-                        <ListItemText primary="Loading custom foods..." />
-                      </ListItem>
-                    ) : !customFoods || customFoods.length === 0 ? (
-                      <ListItem>
-                        <ListItemText 
-                          primary="No custom foods found" 
-                          secondary="Create your first custom food using the 'Create New' tab"
+            {drawerTab === 1 && (
+              <List sx={{ maxHeight: '65vh', overflow: 'auto' }}>
+                {isLoadingCustomFoods ? (
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 2 }}>
+                    <CircularProgress size={20} />
+                    <Typography variant='body2'>Loading custom foods...</Typography>
+                  </Box>
+                ) : !customFoods || customFoods.length === 0 ? (
+                  <Typography variant='body2' color='text.secondary' sx={{ p: 2, textAlign: 'center' }}>
+                    No custom foods yet. Create one in the &ldquo;Create New&rdquo; tab.
+                  </Typography>
+                ) : (
+                  customFoods.map(food => {
+                    const servingValues = food.servings?.serving?.[0] || {}
+                    return (
+                      <ListItem
+                        key={food.id}
+                        secondaryAction={
+                          <Button variant='contained' size='small' onClick={() => handleAddCustomFoodToMeal(food)}>
+                            Add
+                          </Button>
+                        }
+                      >
+                        <ListItemText
+                          primary={food.food_name}
+                          secondary={`${servingValues.calories || 0} kcal | P:${servingValues.protein || 0}g | C:${servingValues.carbohydrate || 0}g | F:${servingValues.fat || 0}g`}
                         />
                       </ListItem>
-                    ) : (
-                      customFoods.map((food) => {
-                        console.log("customFoods", customFoods)
-                        let servingValues = food.servings.serving[0]
-                        return ( <ListItem
-                          key={food.id}
-                          secondaryAction={
-                            <Button
-                              variant="contained"
-                              size="small"
-                              onClick={() => handleAddCustomFoodToMeal(food)}
-                            >
-                              Add
-                            </Button>
-                          }
-                        >
-                          <ListItemText
-                            primary={food.food_name}
-                            secondary={`${servingValues.calories} cal | P:${servingValues.protein}g | C:${servingValues.carbohydrate}g | F:${servingValues.fat}g`}
-                          />
-                        </ListItem>)
-                      }
-                       )
-                    )}
-                  </List>
+                    )
+                  })
                 )}
+              </List>
+            )}
 
-                {customFoodTab === 1 && (
-                  <CustomFoodForm
-                    customFood={customFood}
-                    setCustomFood={setCustomFood}
-                    onSubmit={handleAddCustomFood}
-                    isLoading={createCustomFood.isLoading}
+            {drawerTab === 2 && (
+              <CustomFoodForm
+                customFood={customFood}
+                setCustomFood={setCustomFood}
+                onSubmit={handleAddCustomFood}
+                isLoading={createCustomFood.isLoading}
+              />
+            )}
+          </>
+        )}
+      </Drawer>
+
+      {/* Unified Create/Edit Meal Modal */}
+      <FormModal
+        open={Boolean(mealModalMode)}
+        onClose={() => setMealModalMode(null)}
+        onSubmit={handleSaveMeal}
+        loading={newMealLoading || updateMealLoading}
+        submitDisabled={!mealForm.title?.trim()}
+        submitLabel={mealModalMode === 'edit' ? 'Save Changes' : 'Add Meal'}
+        title={mealModalMode === 'edit' ? 'Edit Meal' : 'Add Meal'}
+        subtitle='Organize foods into named meal slots for this diet plan'
+        icon={<RestaurantRoundedIcon fontSize='small' />}
+        maxWidth='xs'
+      >
+        <Stack spacing={2}>
+          {mealModalMode === 'create' && (
+            <Box>
+              <Typography variant='caption' color='text.secondary' fontWeight={600} display='block' mb={1}>
+                QUICK PRESETS
+              </Typography>
+              <Stack direction='row' spacing={1} flexWrap='wrap' useFlexGap>
+                {['Breakfast', 'Lunch', 'Snack', 'Pre-Workout', 'Dinner'].map(label => (
+                  <Chip
+                    key={label}
+                    label={label}
+                    size='small'
+                    variant={mealForm.title === label ? 'filled' : 'outlined'}
+                    color='primary'
+                    clickable
+                    onClick={() => setMealForm(prev => ({ ...prev, title: label }))}
                   />
-                )}
-              </Box>
-            )}
+                ))}
+              </Stack>
+            </Box>
+          )}
+          <TextField
+            autoFocus
+            label='Meal Title'
+            placeholder='e.g., Breakfast, Post-Workout'
+            value={mealForm.title}
+            onChange={e => setMealForm(prev => ({ ...prev, title: e.target.value }))}
+            fullWidth
+          />
+          <TextField
+            label='Notes / Timing'
+            placeholder='Optional timing or prep instructions...'
+            value={mealForm.description}
+            onChange={e => setMealForm(prev => ({ ...prev, description: e.target.value }))}
+            fullWidth
+            multiline
+            rows={2}
+          />
+        </Stack>
+      </FormModal>
 
-            {/* Step 3: Food Details & Serving Selection */}
-            {foodId && (
-              <Box>
-                <Typography variant="h6" gutterBottom>
-                  {servingData.food_name}
-                </Typography>
-                
-                <FormControl fullWidth sx={{ mb: 2 }}>
-                  <InputLabel>Serving Size</InputLabel>
-                  <Select
-                    value={selectedServing?.serving_id || ''}
-                    onChange={handleServingsChange}
-                    label="Serving Size"
-                  >
-                    {servingData?.servings?.serving?.map((serving) => (
-                      <MenuItem key={serving.serving_id} value={serving.serving_id}>
-                        {serving.serving_description}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+      <ConfirmDialog
+        open={Boolean(selectedMealDelete)}
+        onClose={() => setSelectedMealDelete(null)}
+        onConfirm={handleDeleteMeal}
+        title='Delete Meal'
+        description={`Are you sure you want to delete "${selectedMealDelete?.title}"? All foods inside this meal will also be removed.`}
+        confirmLabel='Delete'
+        loading={deleteMealLoading}
+      />
 
-                {selectedServing && (
-                  <>
-                    <NutritionValueDisplay 
-                      changeServing={handleChangeServing}
-                      data={selectedServing}
-                      otherData={servingData}
-                      showOtherData={true}
-                      hideSlider={false}
-                      title={"Add to Meal"}
+      <ConfirmDialog
+        open={Boolean(selectedFoodDelete)}
+        onClose={() => setSelectedFoodDelete(null)}
+        onConfirm={handleDeleteFoodFromMeal}
+        title='Remove Food'
+        description={`Remove "${selectedFoodDelete?.foodInfo?.food_name}" from this meal?`}
+        confirmLabel='Remove'
+        loading={deleteFoodLoading}
+      />
 
-                    />
-                    {/* <Button
-                      fullWidth
-                      variant="contained"
-                      onClick={handleAddFoodToMeal}
-                      sx={{ mt: 2 }}
-                    >
-                      Add to Meal
-                    </Button> */}
-                  </>
-                )}
-              </Box>
-            )}
-          </Box>
-        </Drawer>
-
-        <Dialog open={open} onClose={() => setOpen(false)}>
-          <DialogTitle>Add Meal</DialogTitle>
-          <DialogContent>
-            <TextField
-              label="Meal Title"
-              value={newMeal.title}
-              onChange={(e) =>
-                setNewMeal({ ...newMeal, title: e.target.value })
-              }
-              fullWidth
-              margin="normal"
-            />
-            <TextField
-              label="Meal Description"
-              value={newMeal.description}
-              onChange={(e) =>
-                setNewMeal({ ...newMeal, description: e.target.value })
-              }
-              fullWidth
-              margin="normal"
-              multiline
-              rows={4}
-            />
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setOpen(false)} color="secondary">
-              Cancel
-            </Button>
-            <LoadingButton loading={newMealLoading} onClick={handleAddMeal} color="primary">
-              Add
-            </LoadingButton>
-          </DialogActions>
-        </Dialog>
-
-        {/* update meal Dialog later will change the component into one */}
-        <Dialog open={openEditMeal} onClose={() => setOpenEditMeal(false)}>
-          <DialogTitle>Update Meal</DialogTitle>
-          <DialogContent>
-            <TextField
-              label="Meal Title"
-              value={updateMeal.title}
-              onChange={(e) =>
-                setUpdateMeal({ ...updateMeal, title: e.target.value })
-              }
-              fullWidth
-              margin="normal"
-            />
-            <TextField
-              label="Meal Description"
-              value={updateMeal.description}
-              onChange={(e) =>
-                setUpdateMeal({ ...updateMeal, description: e.target.value })
-
-              }
-              fullWidth
-              margin="normal"
-              multiline
-              rows={4}
-            />
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setOpenEditMeal(false)} color="secondary">
-              Cancel
-            </Button>
-            <LoadingButton loading={newMealLoading} onClick={handleupdateMeal} color="primary">
-              Update
-            </LoadingButton>
-          </DialogActions>
-        </Dialog>
-
-        <Dialog sx={{ minWidth: 400 }} open={openDelete} onClose={() => setOpenDelete(false)}>
-          <DialogTitle>Delete Meal</DialogTitle>
-          <DialogContent>
-            <Typography>
-              Are you sure you want to delete <Typography sx={{ fontWeight: 'bold' }} component="span" color="primary">{selectedMealDelete?.title}</Typography> meal?
-            </Typography>
-            <Typography sx={{ fontSize: '14px', fontStyle: 'italic' }} color="error">Deleting this meal will remove all the foods associated with it.</Typography>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setOpenDelete(false)} color="secondary">
-              Cancel
-            </Button>
-            <LoadingButton loading={newMealLoading} onClick={handleDeleteMeal} color="error">
-              Delete
-            </LoadingButton>
-          </DialogActions>
-        </Dialog>
-
-        <Dialog sx={{ minWidth: 400 }} open={openDeleteFood} onClose={() => setOpenDeleteFood(false)}>
-          <DialogTitle>Delete Food</DialogTitle>
-          <DialogContent>
-            <Typography>Are you sure you want to delete {<Typography color={"primary"}> {selectedFoodDelete?.foodInfo?.food_name}</Typography>}?</Typography>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => { setOpenDeleteFood(false) }} color="secondary">
-              Cancel
-            </Button>
-            <LoadingButton loading={newMealLoading} onClick={handleDeleteFoodFromMeal} color="error">
-              Delete
-            </LoadingButton>
-          </DialogActions>
-        </Dialog>
-      </Container>
       <EditFoodDialog
         openFoodEdit={openFoodEdit}
         setOpenFoodEdit={setOpenFoodEdit}
         selectedFood={selectedFood}
-        selectedServing={selectedServingdForEdit}
-        setselectedServingdForEdit={setselectedServingdForEdit}
+        selectedServing={selectedServingForEdit}
+        setselectedServingdForEdit={setSelectedServingForEdit}
         handleSaveEditServing={handleSaveEditServing}
       />
-      <Hidden mdUp>
-        <FloatBarAction
-          name={"Meal"}
-          handleClick={() => setOpen(true)}
-        />
-      </Hidden>
+    </Box>
+  )
+}
 
-      <Container >
-        <Card sx={{ mt: 2 }}>
-          <CardContent>
-            <FoodSummaryInfo mealsData={meals} />
-          </CardContent>
-        </Card>
-      </Container>
-
-    </>
-  );
-};
-
-export default DietMeals;
+export default DietMeals

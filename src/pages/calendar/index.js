@@ -1,100 +1,87 @@
-// ** React Imports
-import { useEffect, useState,useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { Alert, Box, CircularProgress, useMediaQuery } from '@mui/material'
 import AddEventSidebar from '../../modules/calendar/AddEventSidebar'
 import SidebarLeft from '../../modules/calendar/SidebarLeft'
 import Calendar from '../../modules/calendar/Calendar'
-// ** MUI Imports
-import Box from '@mui/material/Box'
-import useMediaQuery from '@mui/material/useMediaQuery'
-
-// ** Redux Imports
-import { useDispatch, useSelector } from 'react-redux'
-import { useGetEvents, useUpdateEvent, useAddEvent, useDeleteEvent } from 'src/modules/calendar/hooks/useCalendar'
-// ** Hooks
+import {
+  useAddEvent,
+  useDeleteEvent,
+  useGetEvents,
+  useUpdateEvent
+} from 'src/modules/calendar/hooks/useCalendar'
 import { useSettings } from 'src/@core/hooks/useSettings'
-
-// ** FullCalendar & App Components Imports
 import CalendarWrapper from 'src/@core/styles/libs/fullcalendar'
 
-
-// ** CalendarColors
 const calendarsColor = {
   Personal: 'error',
   Event: 'primary',
   ETC: 'info',
-  Workout: 'success',
+  Workout: 'success'
 }
 
+const ALL_CALENDARS = Object.keys(calendarsColor)
+
 const AppCalendar = () => {
-   // ** States
-   const [calendarApi, setCalendarApi] = useState(null)
-   const [leftSidebarOpen, setLeftSidebarOpen] = useState(false)
-   const [addEventSidebarOpen, setAddEventSidebarOpen] = useState(false)
-   const [selectedEvent, setSelectedEvent] = useState(null)
-   const [selectedCalendars, setSelectedCalendars] = useState(['Personal', 'Event', 'ETC', 'Workout'])
- 
-   // ** Hooks
-   const { settings } = useSettings()
-   const { data: events, isLoading, isError } = useGetEvents(selectedCalendars)
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(false)
+  const [addEventSidebarOpen, setAddEventSidebarOpen] = useState(false)
+  const [selectedEvent, setSelectedEvent] = useState(null)
+  const [selectedDate, setSelectedDate] = useState(null)
+  const [selectedCalendars, setSelectedCalendars] = useState(ALL_CALENDARS)
+
+  const { settings } = useSettings()
+  const { data: events = [], isLoading, isError, error } = useGetEvents(selectedCalendars)
   const updateEventMutation = useUpdateEvent()
   const addEventMutation = useAddEvent()
   const deleteEventMutation = useDeleteEvent()
 
+  const leftSidebarWidth = 260
+  const addEventSidebarWidth = 400
+  const { skin, direction } = settings
+  const mdAbove = useMediaQuery(theme => theme.breakpoints.up('md'))
 
-   // ** Vars
-   const leftSidebarWidth = 260
-   const addEventSidebarWidth = 400
-   const { skin, direction } = settings
-   const mdAbove = useMediaQuery(theme => theme.breakpoints.up('md'))
- 
-   const handleLeftSidebarToggle = () => setLeftSidebarOpen(!leftSidebarOpen)
-  //  const handleAddEventSidebarToggle = () => setAddEventSidebarOpen(!addEventSidebarOpen)
+  const handleLeftSidebarToggle = () => setLeftSidebarOpen(prev => !prev)
 
   const handleAddEventSidebarToggle = () => {
-    if (addEventSidebarOpen) {
-      // Only set selectedEvent to null when closing the sidebar
-      setSelectedEvent(null);
-    }
-    
-    // Toggle the sidebar open state
-    setAddEventSidebarOpen(!addEventSidebarOpen);
-  };
-  
-
-  const handleSelectCalendar = (calendarId) => {
-    setSelectedCalendars(prevSelected => {
-      const filterIndex = prevSelected.findIndex(i => i === calendarId);
-      if (filterIndex !== -1) {
-        // If calendar is already selected, remove it
-        const newSelected = [...prevSelected];
-        newSelected.splice(filterIndex, 1);
-        return newSelected;
-      } else {
-        // If calendar is not selected, add it
-        return [...prevSelected, calendarId];
+    setAddEventSidebarOpen(prev => {
+      if (prev) {
+        setSelectedEvent(null)
+        setSelectedDate(null)
       }
-    });
-    console.log(selectedCalendars)
+      return !prev
+    })
   }
 
-   const handleSelectEvent = (event) => {
-      setSelectedEvent(event)
-   }
-   if (isLoading) return <div>Loading...</div>
-  //  if (isError) return <div>Error loading events</div>
+  const handleSelectCalendar = calendarId => {
+    setSelectedCalendars(prev =>
+      prev.includes(calendarId) ? prev.filter(id => id !== calendarId) : [...prev, calendarId]
+    )
+  }
 
-  // Filter events based on selected calendars
-  const filteredEvents = events.filter(event => selectedCalendars.includes(event.props))
+  const handleAllCalendars = checked => {
+    setSelectedCalendars(checked ? ALL_CALENDARS : [])
+  }
 
-   //check if the props === "Workout" and if so, get the title from the Workout.title 
-    const filteredEventss = filteredEvents.map(event => { 
-      if (event.props === "Workout") {
-        return {...event, title:  event.Workout?.title ? event.Workout?.title : 'Rest Day'}
-      }
-      return event
-    })
+  const formattedEvents = useMemo(() => {
+    return (events || [])
+      .filter(event => selectedCalendars.includes(event.props))
+      .map(event =>
+        event.props === 'Workout'
+          ? { ...event, title: event.Workout?.title || 'Rest Day' }
+          : event
+      )
+  }, [events, selectedCalendars])
 
-  console.log("filteredEvents", filteredEvents)
+  if (isLoading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
+        <CircularProgress />
+      </Box>
+    )
+  }
+
+  if (isError) {
+    return <Alert severity='error'>Failed to load calendar events: {error?.message || 'Unknown error'}</Alert>
+  }
 
   return (
     <CalendarWrapper
@@ -106,14 +93,13 @@ const AppCalendar = () => {
     >
       <SidebarLeft
         handleSelectCalendar={handleSelectCalendar}
+        handleAllCalendars={handleAllCalendars}
         selectedCalendars={selectedCalendars}
         mdAbove={mdAbove}
         calendarsColor={calendarsColor}
         leftSidebarOpen={leftSidebarOpen}
         leftSidebarWidth={leftSidebarWidth}
-        handleSelectEvent={handleSelectEvent}
-        handleAllCalendars={()=>{}}
-        handleCalendarsUpdate={()=>{}}
+        handleSelectEvent={setSelectedEvent}
         handleLeftSidebarToggle={handleLeftSidebarToggle}
         handleAddEventSidebarToggle={handleAddEventSidebarToggle}
       />
@@ -129,11 +115,12 @@ const AppCalendar = () => {
         }}
       >
         <Calendar
-          events={filteredEventss}
+          events={formattedEvents}
           direction={direction}
           updateEvent={updateEventMutation.mutate}
           calendarsColor={calendarsColor}
-          handleSelectEvent={handleSelectEvent}
+          handleSelectEvent={setSelectedEvent}
+          onDateSelect={setSelectedDate}
           handleLeftSidebarToggle={handleLeftSidebarToggle}
           handleAddEventSidebarToggle={handleAddEventSidebarToggle}
         />
@@ -141,11 +128,14 @@ const AppCalendar = () => {
       <AddEventSidebar
         setSelectedEvent={setSelectedEvent}
         selectedEvent={selectedEvent}
-        addEvent={addEventMutation.mutate}
-        updateEvent={updateEventMutation.mutate}
-        deleteEvent={deleteEventMutation.mutate}
+        defaultDate={selectedDate}
+        addEvent={addEventMutation.mutateAsync}
+        updateEvent={updateEventMutation.mutateAsync}
+        deleteEvent={deleteEventMutation.mutateAsync}
+        isSaving={addEventMutation.isLoading || updateEventMutation.isLoading}
+        isDeleting={deleteEventMutation.isLoading}
         drawerWidth={addEventSidebarWidth}
-        handleSelectEvent={handleSelectEvent}
+        handleSelectEvent={setSelectedEvent}
         addEventSidebarOpen={addEventSidebarOpen}
         handleAddEventSidebarToggle={handleAddEventSidebarToggle}
       />

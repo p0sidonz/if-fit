@@ -1,200 +1,96 @@
-import * as React from 'react';
-import Accordion from '@mui/material/Accordion';
-import AccordionDetails from '@mui/material/AccordionDetails';
-import AccordionSummary from '@mui/material/AccordionSummary';
-import Typography from '@mui/material/Typography';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import Grid from '@mui/material/Grid';
-import { TableCell, Button, Tooltip } from '@mui/material';
-import ModeEditIcon from '@mui/icons-material/ModeEdit';
-import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
+import React from 'react'
+import { Box, Chip, IconButton, Paper, Stack, Tooltip, Typography } from '@mui/material'
+import ModeEditOutlineRoundedIcon from '@mui/icons-material/ModeEditOutlineRounded'
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded'
 
-const FoodAccordion = ({ food, activeServings, handleEditFood, handleDeleteFoodModal }) => {
-  const [expanded, setExpanded] = React.useState(false);
+const SPECIAL_UNITS = ['cup', 'diced', 'wedge', 'slice', 'piece', 'small', 'medium', 'large', 'whole', 'half', 'thigh']
 
-  const handleChange = (panel) => (event, isExpanded) => {
-    setExpanded(isExpanded ? panel : false);
-  };
-
-  const nutritionItems = [
-    { label: 'Cals', value: activeServings?.calories },
-    { label: 'Carbs', value: activeServings?.carbohydrate },
-    { label: 'Protein', value: activeServings?.protein },
-    { label: 'Fat', value: activeServings?.fat },
-  ];
-
-  const specialUnits = [
-    'cup', 'diced', 'wedge', 'slice', 'piece',
-    'small', 'medium', 'large',
-    'whole', 'half', 'thigh'
-  ];
-
-  const hasSpecialUnit = (description) => {
-    if (!description) return false;
-    if (description.toLowerCase() === 'serving' || 
-        description.toLowerCase().includes('g serving')) {
-      return false;
-    }
-    return specialUnits.some(unit => description.toLowerCase().includes(unit));
-  };
-
-  const formatNumber = (num) => {
-    // Convert to float and remove trailing zeros
-    return parseFloat(parseFloat(num).toFixed(3)).toString();
-  };
-
-  return (
-    <Accordion 
-      key={food.id} 
-      expanded={expanded === 'panel1'} 
-      onChange={handleChange('panel1')}
-      sx={{
-        '&:before': {
-          display: 'none',
-        },
-        boxShadow: 'rgba(0, 0, 0, 0.04) 0px 3px 5px',
-        mb: 1
-      }}
-    >
-      <AccordionSummary
-        expandIcon={<ExpandMoreIcon />}
-        aria-controls="panel1bh-content"
-        id="panel1bh-header"
-        sx={{
-          '& .MuiAccordionSummary-content': {
-            margin: '12px 0',
-            flexDirection: 'column',
-            gap: 0.5
-          }
-        }}
-      >
-        <Typography 
-          variant='h6' 
-          sx={{ 
-            width: '100%', 
-            flexShrink: 0,
-            fontWeight: 500
-          }}
-        >
-          {food?.foodInfo.food_name}
-        </Typography>
-        {activeServings && (
-          <Typography 
-            variant="body2" 
-            color="text.secondary"
-            sx={{ 
-              fontSize: '0.9em'
-            }}
-          >
-            {hasSpecialUnit(activeServings.measurement_description)
-              ? `${formatNumber(activeServings.metric_serving_amount)}x ${activeServings.measurement_description}`
-              : `${formatNumber(activeServings.metric_serving_amount)}g`
-            }
-          </Typography>
-        )}
-      </AccordionSummary>
-
-      <AccordionDetails sx={{ pb: 2 }}>
-        <Grid 
-          container 
-          spacing={2} 
-          sx={{ 
-            mb: 2,
-            '& .MuiTypography-root': {
-              transition: 'all 0.2s ease-in-out',
-              '&:hover': {
-                transform: 'scale(1.05)',
-              }
-            }
-          }}
-        >
-          {nutritionItems.map(({ label, value }) => (
-            <Grid item xs={6} lg={3} key={label}>
-              <Typography 
-                color="primary" 
-                sx={{ 
-                  fontSize: '1.2rem', 
-                  fontWeight: 'bold',
-                  textAlign: 'center'
-                }}
-              >
-                {label}
-              </Typography>
-              <Typography 
-                sx={{ 
-                  fontSize: '1rem',
-                  textAlign: 'center'
-                }}
-              >
-                {value}
-              </Typography>
-            </Grid>
-          ))}
-        </Grid>
-
-        <div style={{ 
-          display: 'flex', 
-          justifyContent: 'center',
-          gap: '8px'
-        }}>
-          <Tooltip title="Edit Food" arrow>
-            <Button 
-              onClick={() => handleEditFood(food, activeServings)}
-              sx={{
-                minWidth: '120px',
-                '&:hover': {
-                  backgroundColor: 'action.hover'
-                }
-              }}
-            >
-              <ModeEditIcon />
-            </Button>
-          </Tooltip>
-          <Tooltip title="Delete Food" arrow>
-            <Button 
-              onClick={() => handleDeleteFoodModal(food)}
-              sx={{
-                minWidth: '120px',
-                '&:hover': {
-                  backgroundColor: 'error.light'
-                }
-              }}
-            >
-              <DeleteForeverIcon color="error" />
-            </Button>
-          </Tooltip>
-        </div>
-      </AccordionDetails>
-    </Accordion>
-  );
-};
-
-export default function MobileDietMeal({
-  meal,
-  data,
-  handleEditFood,
-  handleDeleteFoodModal
-}) {
-  return (
-    <div style={{ padding: '8px 0' }}>
-      {meal.Diet_Meals_FoodList.map((food) => {
-        const activeServings = food.is_custom
-          ? food.custom_serving
-          : food.foodInfo.servings.serving.find((serve) => serve.serving_id === food.serving_id);
-
-        if (!activeServings) return null;
-        
-        return (
-          <FoodAccordion
-            key={food.id}
-            food={food}
-            activeServings={activeServings}
-            handleEditFood={handleEditFood}
-            handleDeleteFoodModal={handleDeleteFoodModal}
-          />
-        );
-      })}
-    </div>
-  );
+const hasSpecialUnit = description => {
+  if (!description) return false
+  const lower = description.toLowerCase()
+  if (lower === 'serving' || lower.includes('g serving')) return false
+  return SPECIAL_UNITS.some(unit => lower.includes(unit))
 }
 
+const formatNumber = num => {
+  const parsed = parseFloat(num)
+  if (Number.isNaN(parsed)) return '0'
+  return parseFloat(parsed.toFixed(2)).toString()
+}
+
+export default function MobileDietMeal({ meal, handleEditFood, handleDeleteFoodModal }) {
+  const foodItems = meal?.Diet_Meals_FoodList || []
+
+  if (foodItems.length === 0) {
+    return (
+      <Box sx={{ py: 2, textAlign: 'center' }}>
+        <Typography variant='body2' color='text.secondary'>
+          No foods added to this meal yet.
+        </Typography>
+      </Box>
+    )
+  }
+
+  return (
+    <Stack spacing={1} sx={{ mt: 1 }}>
+      {foodItems.map(food => {
+        const activeServings = food.is_custom
+          ? food.custom_serving
+          : food.foodInfo?.servings?.serving?.find(
+              serve => serve.serving_id === food.serving_id || serve.serving_id === JSON.stringify(food.serving_id)
+            )
+
+        if (!activeServings) return null
+
+        const carbs = food.is_custom ? activeServings.carbs ?? activeServings.carbohydrate : activeServings.carbohydrate
+        const unitText = hasSpecialUnit(activeServings.measurement_description)
+          ? `${formatNumber(activeServings.metric_serving_amount)}x ${activeServings.measurement_description}`
+          : `${formatNumber(activeServings.metric_serving_amount)}g`
+
+        return (
+          <Paper
+            key={food.id}
+            variant='outlined'
+            sx={{
+              px: 2,
+              py: 1.25,
+              borderRadius: 2,
+              display: 'flex',
+              flexDirection: { xs: 'column', sm: 'row' },
+              alignItems: { xs: 'flex-start', sm: 'center' },
+              justifyContent: 'space-between',
+              gap: 1.5
+            }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant='subtitle2' fontWeight={700}>
+                {food?.foodInfo?.food_name}
+              </Typography>
+              <Typography variant='caption' color='text.secondary'>
+                {unitText}
+              </Typography>
+            </Box>
+
+            <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap' useFlexGap>
+              <Chip size='small' label={`${formatNumber(activeServings.calories)} kcal`} color='primary' variant='outlined' />
+              <Chip size='small' label={`P ${formatNumber(activeServings.protein)}g`} variant='outlined' />
+              <Chip size='small' label={`C ${formatNumber(carbs)}g`} variant='outlined' />
+              <Chip size='small' label={`F ${formatNumber(activeServings.fat)}g`} variant='outlined' />
+
+              <Tooltip title='Edit serving'>
+                <IconButton size='small' onClick={() => handleEditFood(food, activeServings)}>
+                  <ModeEditOutlineRoundedIcon fontSize='small' />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title='Remove food'>
+                <IconButton size='small' color='error' onClick={() => handleDeleteFoodModal(food)}>
+                  <DeleteOutlineRoundedIcon fontSize='small' />
+                </IconButton>
+              </Tooltip>
+            </Stack>
+          </Paper>
+        )
+      })}
+    </Stack>
+  )
+}

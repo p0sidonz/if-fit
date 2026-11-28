@@ -1,107 +1,89 @@
-import React, { useEffect, useState } from 'react';
-import TrainerPackageForm  from "./TrainerPackageForm";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle , Switch, Typography, 
-    FormControlLabel,
-    Tooltip
+import React, { useEffect, useState } from 'react'
+import { Chip, FormControlLabel, Switch, Tooltip } from '@mui/material'
+import LocalOfferRoundedIcon from '@mui/icons-material/LocalOfferRounded'
+import TrainerPackageForm from './TrainerPackageForm'
+import FormModal from 'src/modules/components/FormModal'
+import { useCreateTrainerPackage, useUpdateTrainerPackage } from '../hooks/usePackages'
 
-
-} from '@mui/material';
-import { useCreateTrainerPackage, useUpdateTrainerPackage , useTrainerPackageById} from '../hooks/usePackages';
+const INITIAL_PACKAGE = {
+  title: '',
+  description: '',
+  validity: 30,
+  amount: '',
+  is_free: false,
+  currency: 'INR',
+  category: 'Fitness',
+  session_count: '',
+  features: '',
+  discount: 0,
+  rating: 0,
+  reviews: '',
+  image: '',
+  is_active: true
+}
 
 const PackagesDialog = ({ open, handleClose, trainerPackage }) => {
-    const [formData, setFormData] = useState({
-        title: '',
-        description: '',
-        validity: 0,
-        amount: 0,
-        is_free: false,
-        currency: '',
-        category: '',
-        session_count: 0,
-        features: '',
-        discount: 0,
-        rating: 0,
-        reviews: '',
-        image: ''
-    });
+  const [formData, setFormData] = useState(INITIAL_PACKAGE)
+  const createPackage = useCreateTrainerPackage()
+  const updatePackage = useUpdateTrainerPackage()
 
-    const createPackage = useCreateTrainerPackage();
-    const updatePackage = useUpdateTrainerPackage();
+  useEffect(() => {
+    if (trainerPackage) {
+      setFormData({ ...INITIAL_PACKAGE, ...trainerPackage })
+    } else {
+      setFormData(INITIAL_PACKAGE)
+    }
+  }, [trainerPackage, open])
 
-    useEffect(() => {
-        if (trainerPackage) {
-          setFormData(trainerPackage);
-        } else {
-          resetFormData();
-        }
-      }, [trainerPackage]);
+  const handleSubmit = () => {
+    if (trainerPackage?.id) {
+      updatePackage.mutate({ newData: formData, id: trainerPackage.id })
+    } else {
+      createPackage.mutate(formData)
+    }
+    handleClose()
+  }
 
-    const resetFormData = () => {
-        setFormData({
-            title: '',
-            description: '',
-            validity: 0,
-            amount: 0,
-            is_free: false,
-            currency: '',
-            category: '',
-            session_count: 0,
-            features: '',
-            discount: 0,
-            rating: 0,
-            reviews: '',
-            image: '',
-            is_active: true
-        });
-    };
+  return (
+    <FormModal
+      open={open}
+      onClose={handleClose}
+      onSubmit={handleSubmit}
+      loading={createPackage.isLoading || updatePackage.isLoading}
+      submitDisabled={!formData.title?.trim()}
+      submitLabel={formData.id ? 'Save Changes' : 'Create Package'}
+      title={formData.id ? 'Edit Coaching Package' : 'New Coaching Package'}
+      subtitle='Configure pricing, validity, and features for your clients'
+      icon={<LocalOfferRoundedIcon fontSize='small' />}
+      maxWidth='md'
+      headerExtra={
+        <Tooltip title='Active packages appear on your public profile'>
+          <FormControlLabel
+            sx={{ mr: 0.5 }}
+            control={
+              <Switch
+                size='small'
+                color='success'
+                checked={Boolean(formData.is_active)}
+                onChange={e => setFormData(prev => ({ ...prev, is_active: e.target.checked }))}
+              />
+            }
+            label={
+              <Chip
+                size='small'
+                label={formData.is_active ? 'Active' : 'Draft'}
+                color={formData.is_active ? 'success' : 'default'}
+                variant='outlined'
+              />
+            }
+            labelPlacement='start'
+          />
+        </Tooltip>
+      }
+    >
+      <TrainerPackageForm formData={formData} setFormData={setFormData} />
+    </FormModal>
+  )
+}
 
-    const handleSubmit = () => {
-        if (trainerPackage && trainerPackage.id) {
-            updatePackage.mutate({ newData: formData, id: trainerPackage.id });
-        } else {
-          createPackage.mutate(formData);
-        }
-        handleClose();
-      };
-
-
-    return (
-        <Dialog open={open} onClose={handleClose} aria-labelledby="form-dialog-title">
-            <DialogTitle id="form-dialog-title">
-                <div style={{display: 'flex', justifyContent: 'space-between'}}>
-                <Typography  gutterBottom>
-                    {formData.id ? 'Update Trainer Package' : 'Create Trainer Package'}
-                </Typography>
-                <Tooltip title="
-                If you want to make this package active, please switch on the button.
-                " placement="bottom">
-                <FormControlLabel control={ <Switch
-                    
-                    checked={formData.is_active}
-                    onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                    name="is_active"
-                    inputProps={{ 'aria-label': 'is_active' }}
-                />} label="Active" />
-                </Tooltip>
-
-                </div>
-           
-            </DialogTitle>
-            <DialogContent>
-            <TrainerPackageForm formData={formData} setFormData={setFormData} />
-
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={handleSubmit} color="primary">
-                    {formData.id ? 'Update' : 'Create'}
-                </Button>
-                <Button onClick={handleClose} color="primary">
-                    Close
-                </Button>
-            </DialogActions>
-        </Dialog>
-    );
-};
-
-export default PackagesDialog;
-
+export default PackagesDialog

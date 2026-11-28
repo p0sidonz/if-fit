@@ -1,262 +1,227 @@
-'use client'
-import React, { useState } from 'react';
-import { useGetWorkouts, useDeleteWorkout, useCreateWorkout, useUpdateWorkout } from './hooks/useWorkout';
+import React, { useMemo, useState } from 'react'
+import { useRouter } from 'next/router'
+import { Alert, Box, Button, Chip, CircularProgress, Grid, Stack, TextField, Typography } from '@mui/material'
+import AddRoundedIcon from '@mui/icons-material/AddRounded'
+import FitnessCenterRoundedIcon from '@mui/icons-material/FitnessCenterRounded'
+import WorkoutCard from './component/WorkoutCard'
+import PageHeader from '../components/PageHeader'
+import SearchToolbar from '../components/SearchToolbar'
+import ConfirmDialog from '../components/ConfirmDialog'
+import EmptyState from '../components/EmptyState'
+import FormModal from '../components/FormModal'
 import {
-  List, ListItem, ListItemText, Button, Typography, Box, Link
-  , Dialog, DialogTitle, DialogContent, DialogActions, TextField, Grid, Card, CardContent, CardActions, Tooltip,
-  Hidden, Divider, IconButton, Avatar, InputAdornment, Alert
-} from '@mui/material';
-import SearchIcon from '@mui/icons-material/Search';
-import DeleteIcon from '@mui/icons-material/Delete';
-import { LoadingButton } from '@mui/lab';
-import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
-import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
-import AssignmentIcon from '@mui/icons-material/Assignment';
-import { useRouter } from "next/router";
-import { FloatBarAction } from '../components/FloatBarAction';
-import WorkoutCard from './component/WorkoutCard';
-import AddIcon from '@mui/icons-material/Add';
+  useCreateWorkout,
+  useDeleteWorkout,
+  useGetWorkouts,
+  useUpdateWorkout
+} from './hooks/useWorkout'
+
+const EMPTY_WORKOUT = { title: '', description: '' }
+
+const WORKOUT_PRESETS = [
+  { label: 'Push Day', title: 'Push Day (Chest, Shoulders & Triceps)', description: 'Upper body pushing movements focused on hypertrophy.' },
+  { label: 'Pull Day', title: 'Pull Day (Back & Biceps)', description: 'Vertical & horizontal pulling exercises with arm isolation.' },
+  { label: 'Leg Day', title: 'Lower Body Strength', description: 'Squat, hinge, and unilateral leg training.' },
+  { label: 'Full Body', title: 'Full Body Conditioning', description: 'Balanced compound session hitting all major muscle groups.' }
+]
 
 const WorkoutsList = () => {
-  const [openWorkoutDialog, setOpenWorkoutDialog] = useState(false);
-  const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
-  const [newWorkout, setNewWorkout] = useState({ title: '', description: '' });
-  const [selectedWorkout, setSelectedWorkout] = useState(null);
-  const { data: workouts, isLoading, error } = useGetWorkouts();
-  const { mutateAsync: createNewWorkout, isLoading: newWorkoutLoading, error: newWorkoutError, } = useCreateWorkout();
-  const { mutateAsync: deleteWorkout, isLoading: deleteWorkoutLoading, error: deleteWorkoutError, } = useDeleteWorkout();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [openEditDialog, setOpenEditDialog] = useState(false);
-  const [editWorkout, setEditWorkout] = useState({ title: '', description: '' });
-  const { mutateAsync: updateWorkout, isLoading: updateWorkoutLoading } = useUpdateWorkout();
+  const router = useRouter()
+  const { data: workouts = [], isLoading, error } = useGetWorkouts()
+  const { mutateAsync: createNewWorkout, isLoading: newWorkoutLoading } = useCreateWorkout()
+  const { mutateAsync: deleteWorkout, isLoading: deleteWorkoutLoading } = useDeleteWorkout()
+  const { mutateAsync: updateWorkout, isLoading: updateWorkoutLoading } = useUpdateWorkout()
 
-  if (isLoading) return <Typography>Loading...</Typography>;
-  if (error) return <Typography>An error occurred: {error.message}</Typography>;
+  const [searchQuery, setSearchQuery] = useState('')
+  const [dialogMode, setDialogMode] = useState(null) // 'create' | 'edit' | null
+  const [formState, setFormState] = useState(EMPTY_WORKOUT)
+  const [selectedWorkout, setSelectedWorkout] = useState(null)
+  const [openDeleteDialog, setOpenDeleteDialog] = useState(false)
 
+  const filteredWorkouts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return workouts || []
+    return (workouts || []).filter(
+      workout =>
+        (workout.title || '').toLowerCase().includes(q) ||
+        (workout.description || '').toLowerCase().includes(q)
+    )
+  }, [workouts, searchQuery])
 
-
-  const handleAddWorkout = async () => {
-    try {
-      await createNewWorkout({
-        ...newWorkout,
-      });
-      setNewWorkout({ title: "", description: "" });
-      setOpenWorkoutDialog(false);
-      fetchWorkouts();
-    } catch (error) {
-      console.error('Error creating workout:', error);
-      setOpenWorkoutDialog(false);
-    }
-  };
-
-
-  const handleNewWorkout = () => {
-    setNewWorkout({ title: "", description: "" });
-    setOpenWorkoutDialog(true);
+  const openCreate = () => {
+    setSelectedWorkout(null)
+    setFormState(EMPTY_WORKOUT)
+    setDialogMode('create')
   }
 
-  const handleOpenDelete = (workout) => {
-    setSelectedWorkout(workout);
-    setOpenDeleteDialog(true);
+  const openEdit = workout => {
+    setSelectedWorkout(workout)
+    setFormState({ title: workout.title || '', description: workout.description || '' })
+    setDialogMode('edit')
   }
 
-  const handleDeleteWorkout = async () => {
-
+  const handleSave = async () => {
     try {
-      await deleteWorkout(selectedWorkout.id);
-      setOpenDeleteDialog(false);
-    }
-    catch (error) {
-      setOpenDeleteDialog(false);
-
-      console.error('Error deleting workout:', error);
+      if (dialogMode === 'edit' && selectedWorkout) {
+        await updateWorkout({
+          workout_id: selectedWorkout.id,
+          title: formState.title,
+          description: formState.description
+        })
+      } else {
+        await createNewWorkout({
+          title: formState.title,
+          description: formState.description
+        })
+      }
+      setDialogMode(null)
+      setFormState(EMPTY_WORKOUT)
+    } catch (err) {
+      console.error('Error saving workout:', err)
     }
   }
 
-  const router = useRouter();
-
-  const handleNavigation = (id) => {
-    router.push(`/workout/${id}`);
-  };
-
-  const handleSearch = (e) => {
-    setSearchQuery(e.target.value.toLowerCase());
-  };
-
-  const filteredWorkouts = workouts.filter((workout) => {
-    const matchesSearchQuery =
-      workout.title.toLowerCase().includes(searchQuery) ||
-      workout.description.toLowerCase().includes(searchQuery);
-    return matchesSearchQuery
-  });
-
-  const handleEditWorkout = (workout) => {
-    setEditWorkout({
-      id: workout.id,
-      title: workout.title,
-      description: workout.description
-    });
-    setOpenEditDialog(true);
-  };
-
-  const handleUpdateWorkout = async () => {
+  const handleConfirmDelete = async () => {
+    if (!selectedWorkout) return
     try {
-      await updateWorkout({
-        workout_id: editWorkout.id,
-        title: editWorkout.title,
-        description: editWorkout.description,
-      });
-      setOpenEditDialog(false);
-    } catch (error) {
-      console.error('Error updating workout:', error);
-      setOpenEditDialog(false);
+      await deleteWorkout(selectedWorkout.id)
+      setOpenDeleteDialog(false)
+      setSelectedWorkout(null)
+    } catch (err) {
+      console.error('Error deleting workout:', err)
     }
-  };
+  }
+
+  if (isLoading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
+        <CircularProgress />
+      </Box>
+    )
+  }
+
+  if (error) {
+    return <Alert severity='error'>Failed to load workouts: {error.message}</Alert>
+  }
 
   return (
-    <>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <Typography variant="h4" gutterBottom>
-            Workouts
-          </Typography>
-          <Hidden smDown>
-            <Tooltip title={`Add New Workout`} aria-label="add">
-              <Button startIcon={<AddIcon />} onClick={handleNewWorkout} variant="contained" color="primary" sx={{ mb: 2 }}>
-                Add New Workout
-              </Button>
-            </Tooltip>
-          </Hidden>
-        </div>
+    <Box>
+      <PageHeader
+        title='Workouts'
+        subtitle='Build reusable workout templates with exercises, sets, tempo, and rest targets.'
+        actions={
+          <Button variant='contained' startIcon={<AddRoundedIcon />} onClick={openCreate}>
+            New Workout
+          </Button>
+        }
+      />
 
+      <SearchToolbar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder='Search workouts by title or description...'
+        totalCount={filteredWorkouts.length}
+        countLabel={filteredWorkouts.length === 1 ? 'workout' : 'workouts'}
+      />
 
-      <Card sx={{ marginTop: 3, padding: 2, marginBottom: 3 }}>
-        <CardContent sx={{ display: "flex", gap: 2 }}>
-          <TextField
-            label="Search Workout"
-            variant="outlined"
-            fullWidth
-            value={searchQuery}
-            onChange={handleSearch}
-            InputProps={{
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton edge="end">
-                    <SearchIcon />
-                  </IconButton>
-                </InputAdornment>
-              ),
-            }}
-          />
-        </CardContent>
-      </Card>
-
-      {/* Add alert when no workouts exist */}
-      {filteredWorkouts.length === 0 && (
-        <Box sx={{ mt: 3 }}>
-          <Alert severity="info">
-            No workouts created yet. Click the "Add New Workout" button to create one.
-          </Alert>
-        </Box>
+      {filteredWorkouts.length === 0 ? (
+        <EmptyState
+          icon={<FitnessCenterRoundedIcon fontSize='large' />}
+          title={workouts.length === 0 ? 'No workouts yet' : 'No matching workouts'}
+          description={
+            workouts.length === 0
+              ? 'Create your first workout template and add exercises and sets.'
+              : 'Try searching with a different keyword.'
+          }
+          actionLabel={workouts.length === 0 ? 'Create First Workout' : undefined}
+          onAction={workouts.length === 0 ? openCreate : undefined}
+        />
+      ) : (
+        <Grid container spacing={3}>
+          {filteredWorkouts.map(workout => (
+            <Grid item xs={12} sm={6} lg={4} key={workout.id}>
+              <WorkoutCard
+                workout={workout}
+                handleNavigation={id => router.push(`/workout/${id}`)}
+                handleEdit={openEdit}
+                handleDelete={w => {
+                  setSelectedWorkout(w)
+                  setOpenDeleteDialog(true)
+                }}
+              />
+            </Grid>
+          ))}
+        </Grid>
       )}
 
-      <Grid container spacing={3}>
-        {filteredWorkouts?.map((workout) => (
-          <Grid item xs={12} sm={6} md={4} lg={3} key={workout.id}>
+      <FormModal
+        open={Boolean(dialogMode)}
+        onClose={() => setDialogMode(null)}
+        onSubmit={handleSave}
+        loading={newWorkoutLoading || updateWorkoutLoading}
+        submitDisabled={!formState.title?.trim()}
+        submitLabel={dialogMode === 'edit' ? 'Save Changes' : 'Create Workout'}
+        title={dialogMode === 'edit' ? 'Edit Workout' : 'New Workout'}
+        subtitle={
+          dialogMode === 'edit'
+            ? 'Update workout title and coaching overview'
+            : 'Create a workout session — add exercises & sets next'
+        }
+        icon={<FitnessCenterRoundedIcon fontSize='small' />}
+      >
+        <Stack spacing={2.5}>
+          {dialogMode === 'create' && (
+            <Box>
+              <Typography variant='caption' color='text.secondary' fontWeight={600} display='block' mb={1}>
+                QUICK TEMPLATES
+              </Typography>
+              <Stack direction='row' spacing={1} flexWrap='wrap' useFlexGap>
+                {WORKOUT_PRESETS.map(preset => (
+                  <Chip
+                    key={preset.label}
+                    label={preset.label}
+                    size='small'
+                    variant='outlined'
+                    color='primary'
+                    clickable
+                    onClick={() => setFormState({ title: preset.title, description: preset.description })}
+                  />
+                ))}
+              </Stack>
+            </Box>
+          )}
 
-            <WorkoutCard workout={workout} handleDelete={handleOpenDelete} handleNavigation={handleNavigation} handleEdit={handleEditWorkout} />
-          </Grid>
-        ))}
-      </Grid>
-
-
-      {/* Add Workout Dialog */}
-      <Dialog open={openWorkoutDialog} onClose={() => setOpenWorkoutDialog(false)}>
-        <DialogTitle>Add New Workout</DialogTitle>
-        <DialogContent>
           <TextField
             autoFocus
-            margin="dense"
-            label="Title"
+            label='Workout Title'
+            placeholder='e.g., Push Day A'
             fullWidth
-            value={newWorkout.title}
-            onChange={(e) => setNewWorkout({ ...newWorkout, title: e.target.value })}
+            value={formState.title}
+            onChange={e => setFormState(prev => ({ ...prev, title: e.target.value }))}
           />
           <TextField
-            margin="dense"
-            label="Description"
+            label='Description & Focus'
+            placeholder='Target muscle groups, warm-up cues, or intensity notes...'
             fullWidth
             multiline
-            rows={4}
-            value={newWorkout.description}
-            onChange={(e) => setNewWorkout({ ...newWorkout, description: e.target.value })}
+            rows={3}
+            value={formState.description}
+            onChange={e => setFormState(prev => ({ ...prev, description: e.target.value }))}
           />
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={newWorkoutLoading} onClick={() => setOpenWorkoutDialog(false)}>Cancel</Button>
-          <LoadingButton disabled={newWorkoutLoading} onClick={handleAddWorkout}>Add</LoadingButton>
-        </DialogActions>
-      </Dialog>
+        </Stack>
+      </FormModal>
 
-      {/* Delete Workout Dialog */}
-      <Dialog open={openDeleteDialog} onClose={() => setOpenDeleteDialog(false)}>
-        <DialogTitle>Delete</DialogTitle>
-        <DialogContent>
-          <Typography>Are you sure you want to delete this <span style={{ color: '#666cff' }}> {selectedWorkout?.title} </span> workout?</Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={deleteWorkoutLoading} onClick={() => setOpenDeleteDialog(false)}>Cancel</Button>
-          <LoadingButton disabled={deleteWorkoutLoading} onClick={handleDeleteWorkout}>Delete</LoadingButton>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog
+        open={openDeleteDialog}
+        onClose={() => setOpenDeleteDialog(false)}
+        onConfirm={handleConfirmDelete}
+        title='Delete Workout'
+        description={`Are you sure you want to delete "${selectedWorkout?.title}"?`}
+        confirmLabel='Delete'
+        loading={deleteWorkoutLoading}
+      />
+    </Box>
+  )
+}
 
-      {/* Add Edit Workout Dialog */}
-      <Dialog open={openEditDialog} onClose={() => setOpenEditDialog(false)}>
-        <DialogTitle>Edit Workout</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            margin="dense"
-            label="Title"
-            fullWidth
-            value={editWorkout.title}
-            onChange={(e) => setEditWorkout({ ...editWorkout, title: e.target.value })}
-          />
-          <TextField
-            margin="dense"
-            label="Description"
-            fullWidth
-            multiline
-            rows={4}
-            value={editWorkout.description}
-            onChange={(e) => setEditWorkout({ ...editWorkout, description: e.target.value })}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={updateWorkoutLoading} onClick={() => setOpenEditDialog(false)}>
-            Cancel
-          </Button>
-          <LoadingButton 
-            loading={updateWorkoutLoading} 
-            onClick={handleUpdateWorkout}
-            variant="contained"
-          >
-            Update
-          </LoadingButton>
-        </DialogActions>
-      </Dialog>
-
-      <Hidden smUp>
-        <FloatBarAction name="Workout" handleClick={handleNewWorkout} />
-      </Hidden>
-
-    </>
-
-  );
-};
-
-
-
-
-
-
-export default WorkoutsList;
+export default WorkoutsList

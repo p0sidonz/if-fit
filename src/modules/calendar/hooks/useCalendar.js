@@ -1,85 +1,95 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import axios from "../../../utils/axios";
-import toast from "react-hot-toast";
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
+import axios from '../../../utils/axios'
 
+const getErrorMessage = (error, fallback) =>
+  error?.response?.data?.message || error?.message || fallback
 
-// Fetch events
-export const useGetEvents = () => {
+export const serializeCalendarEvent = event => {
+  if (!event) return {}
+  const ext = event.extendedProps || {}
+
+  return {
+    id: Number(event.id),
+    title: event.title ?? ext.title,
+    start: event.start ? new Date(event.start).toISOString() : undefined,
+    end: event.end ? new Date(event.end).toISOString() : undefined,
+    allDay: Boolean(event.allDay),
+    url: event.url || ext.url || undefined,
+    props: ext.props || 'Event',
+    description: ext.description || undefined
+  }
+}
+
+export const useGetEvents = (selectedCalendars = []) => {
+  const calendarsParam = Array.isArray(selectedCalendars) && selectedCalendars.length > 0
+    ? selectedCalendars.join(',')
+    : undefined
+
   return useQuery({
-    queryKey: ['events'],
-    queryFn: async (props) => {
-      let params = {}
-      if (props && props.length > 0) {
-        params = { params: { calendars: props.join(',') } }
-      }
-      console.log(params)
-      try {
-        const result = await axios.get('calender')
-        return result.data || []
-      } catch (error) {
-        console.error("Error fetching events:", error)
-        // toast.error(`Error: ${error.message}. ${error.response?.data?.message || ""}`)
-        throw error
-      }
+    queryKey: ['events', calendarsParam || 'all'],
+    queryFn: async () => {
+      const response = await axios.get('calender', {
+        params: calendarsParam ? { calendars: calendarsParam } : undefined
+      })
+      return Array.isArray(response.data) ? response.data : []
     },
     retry: 1,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 2 * 60 * 1000
   })
 }
 
-// Add event
 export const useAddEvent = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: async (eventData) => {
+    mutationFn: async eventData => {
       const response = await axios.post('calender', eventData)
       return response.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries('events')
-      toast.success("Event added successfully")
+      queryClient.invalidateQueries({ queryKey: ['events'] })
+      toast.success('Event added')
     },
-    onError: (error) => {
-      toast.error(`Error adding event: ${error.message}`)
-    },
+    onError: error => {
+      toast.error(getErrorMessage(error, 'Failed to add event'))
+    }
   })
 }
 
-// Update event
 export const useUpdateEvent = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: async (eventData) => {
-      const response = await axios.post(`calender/${eventData.id}`, eventData)
+    mutationFn: async eventData => {
+      const { id, ...payload } = eventData
+      const response = await axios.patch(`calender/${id}`, payload)
       return response.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries('events')
-      toast.success("Event updated successfully")
+      queryClient.invalidateQueries({ queryKey: ['events'] })
+      toast.success('Event updated')
     },
-    onError: (error) => {
-      toast.error(`Error updating event: ${error.message}`)
-    },
+    onError: error => {
+      toast.error(getErrorMessage(error, 'Failed to update event'))
+    }
   })
 }
 
-// Delete event
 export const useDeleteEvent = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: async (eventId) => {
+    mutationFn: async eventId => {
       const response = await axios.delete(`calender/${eventId}`)
       return response.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries('events')
-      toast.success("Event deleted successfully")
+      queryClient.invalidateQueries({ queryKey: ['events'] })
+      toast.success('Event deleted')
     },
-    onError: (error) => {
-      toast.error(`Error deleting event: ${error.message}`)
-    },
+    onError: error => {
+      toast.error(getErrorMessage(error, 'Failed to delete event'))
+    }
   })
 }

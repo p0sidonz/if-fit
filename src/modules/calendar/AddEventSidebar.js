@@ -1,59 +1,77 @@
-// ** React Imports
-import { useState, useEffect, forwardRef, useCallback, Fragment } from 'react'
-
-// ** MUI Imports
+import { forwardRef, useCallback, useEffect, useState } from 'react'
 import Box from '@mui/material/Box'
-import Drawer from '@mui/material/Drawer'
-import Select from '@mui/material/Select'
-import Switch from '@mui/material/Switch'
 import Button from '@mui/material/Button'
-import MenuItem from '@mui/material/MenuItem'
-import TextField from '@mui/material/TextField'
+import Drawer from '@mui/material/Drawer'
+import FormControl from '@mui/material/FormControl'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import FormHelperText from '@mui/material/FormHelperText'
 import IconButton from '@mui/material/IconButton'
 import InputLabel from '@mui/material/InputLabel'
+import MenuItem from '@mui/material/MenuItem'
+import Select from '@mui/material/Select'
+import Stack from '@mui/material/Stack'
+import Switch from '@mui/material/Switch'
+import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import FormControl from '@mui/material/FormControl'
-import FormHelperText from '@mui/material/FormHelperText'
-import FormControlLabel from '@mui/material/FormControlLabel'
-import { useAddEvent, useUpdateEvent, useDeleteEvent } from './hooks/useCalendar'
-
-// ** Third Party Imports
+import LoadingButton from '@mui/lab/LoadingButton'
 import DatePicker from 'react-datepicker'
-import { useForm, Controller } from 'react-hook-form'
-
-// ** Icon Imports
+import { Controller, useForm } from 'react-hook-form'
 import Icon from 'src/@core/components/icon'
-import { getAllUserAndTrainerList } from 'src/modules/diet/hooks/useDiet';
-// ** Styled Components
 import DatePickerWrapper from 'src/@core/styles/libs/react-datepicker'
+import { getAllUserAndTrainerList } from 'src/modules/diet/hooks/useDiet'
+import ConfirmDialog from 'src/modules/components/ConfirmDialog'
 
-const capitalize = string => string && string[0].toUpperCase() + string.slice(1)
-
-const defaultState = {
-  url: '',
-  title: '',
-  guests: [],
-  allDay: true,
-  description: '',
-  endDate: new Date(),
-  calendar: 'Event',
-  startDate: new Date(),
-
+const getDefaultState = (initialDate = null) => {
+  const start = initialDate ? new Date(initialDate) : new Date()
+  const end = initialDate ? new Date(initialDate) : new Date()
+  return {
+    url: '',
+    title: '',
+    guests: [],
+    allDay: true,
+    description: '',
+    calendar: 'Event',
+    startDate: start,
+    endDate: end
+  }
 }
 
-const AddEventSidebar = props => {
-  const {
-    selectedEvent,
-    drawerWidth,
-    calendarApi,
-    handleSelectEvent,
-    addEventSidebarOpen,
-    handleAddEventSidebarToggle,
-    setSelectedEvent
-  } = props
-  const userData = JSON.parse(localStorage.getItem('userData'))
+const PickersComponent = forwardRef(({ ...props }, ref) => (
+  <TextField
+    inputRef={ref}
+    fullWidth
+    size='small'
+    {...props}
+    label={props.label || ''}
+    error={props.error}
+  />
+))
 
-  const [values, setValues] = useState(defaultState)
+const AddEventSidebar = ({
+  selectedEvent,
+  defaultDate,
+  drawerWidth,
+  addEvent,
+  updateEvent,
+  deleteEvent,
+  isSaving = false,
+  isDeleting = false,
+  handleSelectEvent,
+  addEventSidebarOpen,
+  handleAddEventSidebarToggle
+}) => {
+  const [userData, setUserData] = useState(null)
+  const [values, setValues] = useState(() => getDefaultState(defaultDate))
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setUserData(JSON.parse(localStorage.getItem('userData') || 'null'))
+    }
+  }, [])
+
+  const isTrainer = userData ? userData.role !== 'user' : false
+  const { data: users = [] } = getAllUserAndTrainerList(isTrainer)
 
   const {
     control,
@@ -63,79 +81,43 @@ const AddEventSidebar = props => {
     formState: { errors }
   } = useForm({ defaultValues: { title: '' } })
 
-  const addEventMutation = useAddEvent()
-  const updateEventMutation = useUpdateEvent()
-  const deleteEventMutation = useDeleteEvent()
-  const { data: users, isLoading: usersLoading, error: usersError, isFetched: usersFetched } = getAllUserAndTrainerList();
-
   const handleSidebarClose = useCallback(() => {
-    setValues(defaultState)
+    setValues(getDefaultState())
     clearErrors()
     handleSelectEvent(null)
     handleAddEventSidebarToggle()
   }, [clearErrors, handleSelectEvent, handleAddEventSidebarToggle])
 
-  const onSubmit = data => {
-    const modifiedEvent = {
-      url: values.url,
-      title: data.title,
-      end: values.endDate,
-      allDay: values.allDay,
-      start: values.startDate,
-      guests: values.guests.length ? values.guests : undefined,
-      props: values.calendar,
-      description: values.description.length ? values.description : undefined,
-    }
-    if (selectedEvent === null) {
-      addEventMutation.mutate(modifiedEvent)
-    } else {
-      updateEventMutation.mutate({ id: selectedEvent.id, ...modifiedEvent })
-    }
-    // calendarApi.refetchEvents()
-    handleSidebarClose()
-  }
-
-  const handleDeleteEvent = () => {
-    if (selectedEvent) {
-      deleteEventMutation.mutate(selectedEvent.id)
-    }
-    handleSidebarClose()
-  }
-
-  const handleStartDate = date => {
-    if (date > values.endDate) {
-      setValues({ ...values, startDate: new Date(date), endDate: new Date(date) })
-    }
-  }
-
   const resetToStoredValues = useCallback(() => {
-    if (selectedEvent !== null) {
-      //get the ids of the guests
-      const guests = selectedEvent?.extendedProps?.UserCalendar?.map(guest => guest.userId)
-      const event = selectedEvent
-      setValue('title', event.title || '')
-      setValues({
-        url: event.url || '',
-        title: event.title || '',
-        allDay: event.allDay,
-        guests: guests || [],
-        description: event?.description || '',
-        calendar: event.extendedProps.props || 'Event',
-        endDate: event.end !== null ? event.end : event.start,
-        startDate: event.start !== null ? event.start : new Date()
-      })
-    }
+    if (!selectedEvent) return
+    const ext = selectedEvent.extendedProps || {}
+    const guests = (ext.UserCalendar || []).map(guest => guest.userId).filter(Boolean)
 
+    setValue('title', selectedEvent.title || '')
+    setValues({
+      url: selectedEvent.url || '',
+      title: selectedEvent.title || '',
+      allDay: Boolean(selectedEvent.allDay),
+      guests,
+      description: ext.description || '',
+      calendar: ext.props || 'Event',
+      startDate: selectedEvent.start ? new Date(selectedEvent.start) : new Date(),
+      endDate: selectedEvent.end
+        ? new Date(selectedEvent.end)
+        : selectedEvent.start
+        ? new Date(selectedEvent.start)
+        : new Date()
+    })
   }, [selectedEvent, setValue])
 
   const resetToEmptyValues = useCallback(() => {
     setValue('title', '')
-    setValues(defaultState)
-  }, [setValue])
+    setValues(getDefaultState(defaultDate))
+  }, [setValue, defaultDate])
 
   useEffect(() => {
     if (addEventSidebarOpen) {
-      if (selectedEvent !== null) {
+      if (selectedEvent) {
         resetToStoredValues()
       } else {
         resetToEmptyValues()
@@ -143,184 +125,235 @@ const AddEventSidebar = props => {
     }
   }, [addEventSidebarOpen, selectedEvent, resetToStoredValues, resetToEmptyValues])
 
-  const PickersComponent = forwardRef(({ ...props }, ref) => (
-    <TextField
-      inputRef={ref}
-      fullWidth
-      {...props}
-      label={props.label || ''}
-      sx={{ width: '100%' }}
-      error={props.error}
-    />
-  ))
+  const onSubmit = async data => {
+    const payload = {
+      url: values.url || undefined,
+      title: data.title.trim(),
+      start: values.startDate.toISOString(),
+      end: values.endDate.toISOString(),
+      allDay: Boolean(values.allDay),
+      guests: isTrainer ? values.guests : undefined,
+      props: values.calendar,
+      description: values.description?.trim() || undefined
+    }
 
-  const RenderSidebarFooter = () => (
-    <Fragment>
-      <Button size='large' type='submit' variant='contained' sx={{ mr: 4 }}>
-        {selectedEvent ? 'Update' : 'Add'}
-      </Button>
-      <Button
-        size='large'
-        variant='outlined'
-        color='secondary'
-        onClick={selectedEvent ? resetToStoredValues : resetToEmptyValues}
-      >
-        Reset
-      </Button>
-    </Fragment>
-  )
+    try {
+      if (selectedEvent?.id) {
+        await updateEvent({ id: Number(selectedEvent.id), ...payload })
+      } else {
+        await addEvent(payload)
+      }
+      handleSidebarClose()
+    } catch {
+      // Toast handled by React Query mutation
+    }
+  }
 
-  if (usersLoading) return <div>Loading...</div>
+  const handleConfirmDelete = async () => {
+    if (!selectedEvent?.id) return
+    try {
+      await deleteEvent(Number(selectedEvent.id))
+      setConfirmDeleteOpen(false)
+      handleSidebarClose()
+    } catch {
+      // Toast handled by React Query mutation
+    }
+  }
 
   return (
-    <Drawer
-      anchor='right'
-      open={addEventSidebarOpen}
-      onClose={handleSidebarClose}
-      ModalProps={{ keepMounted: true }}
-      sx={{ '& .MuiDrawer-paper': { width: ['100%', drawerWidth] } }}
-    >
-      <Box
-        className='sidebar-header'
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          backgroundColor: 'background.default',
-          p: theme => theme.spacing(3, 3.255, 3, 5.255)
-        }}
+    <>
+      <Drawer
+        anchor='right'
+        open={addEventSidebarOpen}
+        onClose={handleSidebarClose}
+        ModalProps={{ keepMounted: true }}
+        sx={{ '& .MuiDrawer-paper': { width: ['100%', drawerWidth] } }}
       >
-        <Typography variant='h6'>
-          {selectedEvent ? 'Update Event' : 'Add Event'}
-        </Typography>
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          {selectedEvent && (
-            <IconButton
-              size='small'
-              onClick={handleDeleteEvent}
-              sx={{ color: 'text.primary', mr: 1 }}
-            >
-              <Icon icon='mdi:delete-outline' fontSize={20} />
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            px: 3,
+            py: 2,
+            borderBottom: '1px solid',
+            borderColor: 'divider',
+            bgcolor: 'background.default'
+          }}
+        >
+          <Typography variant='h6' fontWeight={700}>
+            {selectedEvent ? 'Update Event' : 'Add Event'}
+          </Typography>
+          <Stack direction='row' spacing={1} alignItems='center'>
+            {selectedEvent && (
+              <IconButton
+                size='small'
+                color='error'
+                onClick={() => setConfirmDeleteOpen(true)}
+                aria-label='delete event'
+              >
+                <Icon icon='mdi:delete-outline' fontSize={20} />
+              </IconButton>
+            )}
+            <IconButton size='small' onClick={handleSidebarClose} aria-label='close drawer'>
+              <Icon icon='mdi:close' fontSize={20} />
             </IconButton>
-          )}
-          <IconButton size='small' onClick={handleSidebarClose} sx={{ color: 'text.primary' }}>
-            <Icon icon='mdi:close' fontSize={20} />
-          </IconButton>
+          </Stack>
         </Box>
-      </Box>
-      <Box className='sidebar-body' sx={{ p: theme => theme.spacing(5, 6) }}>
-        <DatePickerWrapper>
-          <form onSubmit={handleSubmit(onSubmit)} autoComplete='off'>
-            <FormControl fullWidth sx={{ mb: 6 }}>
-              <Controller
-                name='title'
-                control={control}
-                rules={{ required: true }}
-                render={({ field: { value, onChange } }) => (
-                  <TextField label='Title' value={value} onChange={onChange} error={Boolean(errors.title)} />
-                )}
-              />
-              {errors.title && (
-                <FormHelperText sx={{ color: 'error.main' }} id='event-title-error'>
-                  This field is required
-                </FormHelperText>
-              )}
-            </FormControl>
-            <FormControl fullWidth sx={{ mb: 6 }}>
-              <InputLabel id='event-calendar'>Calendar</InputLabel>
-              <Select
-                label='Calendar'
-                value={values.calendar}
-                labelId='event-calendar'
-                onChange={e => setValues({ ...values, calendar: e.target.value })}
-              >
 
-                <MenuItem value='Personal'>Personal</MenuItem>
-                <MenuItem value='Event'>Event</MenuItem>
-                <MenuItem value='ETC'>ETC</MenuItem>
-              </Select>
-            </FormControl>
-            <Box sx={{ mb: 6 }}>
-              <DatePicker
-                selectsStart
-                id='event-start-date'
-                endDate={values.endDate}
-                selected={values.startDate}
-                startDate={values.startDate}
-                showTimeSelect={!values.allDay}
-                dateFormat={!values.allDay ? 'yyyy-MM-dd hh:mm' : 'yyyy-MM-dd'}
-                customInput={<PickersComponent label='Start Date' registername='startDate' />}
-                onChange={date => setValues({ ...values, startDate: new Date(date) })}
-                onSelect={handleStartDate}
-              />
-            </Box>
-            <Box sx={{ mb: 6 }}>
-              <DatePicker
-                selectsEnd
-                id='event-end-date'
-                endDate={values.endDate}
-                selected={values.endDate}
-                minDate={values.startDate}
-                startDate={values.startDate}
-                showTimeSelect={!values.allDay}
-                dateFormat={!values.allDay ? 'yyyy-MM-dd hh:mm' : 'yyyy-MM-dd'}
-                customInput={<PickersComponent label='End Date' registername='endDate' />}
-                onChange={date => setValues({ ...values, endDate: new Date(date) })}
-              />
-            </Box>
-            <FormControl sx={{ mb: 6 }}>
-              <FormControlLabel
-                label='All Day'
-                control={
-                  <Switch checked={values.allDay} onChange={e => setValues({ ...values, allDay: e.target.checked })} />
-                }
-              />
-            </FormControl>
-            <TextField
-              fullWidth
-              type='url'
-              id='event-url'
-              sx={{ mb: 6 }}
-              label='Event URL'
-              value={values.url}
-              onChange={e => setValues({ ...values, url: e.target.value })}
-            />
-            {userData?.role !== "user" && <FormControl fullWidth sx={{ mb: 6 }}>
-              <InputLabel id='event-guests'>Guests</InputLabel>
-              <Select
-                multiple
-                label='Guests'
-                value={values.guests}
-                labelId='event-guests'
-                id='event-guests-select'
-                onChange={e => setValues({ ...values, guests: e.target.value })}
-              >
-                {users?.map(guest => (
-                  <MenuItem key={guest.id} value={guest.id}>
-                    {guest.userInfo.first_name + ' ' + guest.userInfo.last_name}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>}
-            <TextField
-              rows={4}
-              multiline
-              fullWidth
-              sx={{ mb: 6 }}
-              label='Description'
-              id='event-description'
-              value={values.description}
-              onChange={e => setValues({ ...values, description: e.target.value })}
-            />
-            {/* Rest of the form fields... */}
-            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-              <RenderSidebarFooter />
-            </Box>
-          </form>
-        </DatePickerWrapper>
-      </Box>
-    </Drawer>
+        <Box sx={{ p: 3, overflowY: 'auto' }}>
+          <DatePickerWrapper>
+            <form onSubmit={handleSubmit(onSubmit)} autoComplete='off'>
+              <Stack spacing={2.5}>
+                <FormControl fullWidth>
+                  <Controller
+                    name='title'
+                    control={control}
+                    rules={{ required: 'Title is required' }}
+                    render={({ field: { value, onChange } }) => (
+                      <TextField
+                        size='small'
+                        label='Event Title'
+                        value={value}
+                        onChange={onChange}
+                        error={Boolean(errors.title)}
+                      />
+                    )}
+                  />
+                  {errors.title && (
+                    <FormHelperText sx={{ color: 'error.main' }}>{errors.title.message}</FormHelperText>
+                  )}
+                </FormControl>
+
+                <FormControl fullWidth size='small'>
+                  <InputLabel id='event-calendar'>Category</InputLabel>
+                  <Select
+                    label='Category'
+                    value={values.calendar}
+                    labelId='event-calendar'
+                    onChange={e => setValues(prev => ({ ...prev, calendar: e.target.value }))}
+                  >
+                    <MenuItem value='Personal'>Personal</MenuItem>
+                    <MenuItem value='Event'>Event</MenuItem>
+                    <MenuItem value='ETC'>ETC</MenuItem>
+                  </Select>
+                </FormControl>
+
+                <DatePicker
+                  selectsStart
+                  id='event-start-date'
+                  endDate={values.endDate}
+                  selected={values.startDate}
+                  startDate={values.startDate}
+                  showTimeSelect={!values.allDay}
+                  dateFormat={!values.allDay ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd'}
+                  customInput={<PickersComponent label='Start Date' />}
+                  onChange={date => {
+                    if (!date) return
+                    const nextStart = new Date(date)
+                    setValues(prev => ({
+                      ...prev,
+                      startDate: nextStart,
+                      endDate: nextStart > prev.endDate ? nextStart : prev.endDate
+                    }))
+                  }}
+                />
+
+                <DatePicker
+                  selectsEnd
+                  id='event-end-date'
+                  endDate={values.endDate}
+                  selected={values.endDate}
+                  minDate={values.startDate}
+                  startDate={values.startDate}
+                  showTimeSelect={!values.allDay}
+                  dateFormat={!values.allDay ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd'}
+                  customInput={<PickersComponent label='End Date' />}
+                  onChange={date => date && setValues(prev => ({ ...prev, endDate: new Date(date) }))}
+                />
+
+                <FormControlLabel
+                  label='All Day'
+                  control={
+                    <Switch
+                      checked={values.allDay}
+                      onChange={e => setValues(prev => ({ ...prev, allDay: e.target.checked }))}
+                    />
+                  }
+                />
+
+                <TextField
+                  fullWidth
+                  size='small'
+                  type='url'
+                  label='Meeting / Event URL'
+                  placeholder='https://...'
+                  value={values.url}
+                  onChange={e => setValues(prev => ({ ...prev, url: e.target.value }))}
+                />
+
+                {isTrainer && (
+                  <FormControl fullWidth size='small'>
+                    <InputLabel id='event-guests'>Invite Clients</InputLabel>
+                    <Select
+                      multiple
+                      label='Invite Clients'
+                      value={values.guests}
+                      labelId='event-guests'
+                      onChange={e => setValues(prev => ({ ...prev, guests: e.target.value }))}
+                    >
+                      {users.map(relation => {
+                        const guestUser = relation?.userInfo
+                        if (!guestUser) return null
+                        return (
+                          <MenuItem key={guestUser.id} value={guestUser.id}>
+                            {`${guestUser.first_name || ''} ${guestUser.last_name || ''}`.trim() || guestUser.email}
+                          </MenuItem>
+                        )
+                      })}
+                    </Select>
+                  </FormControl>
+                )}
+
+                <TextField
+                  rows={3}
+                  multiline
+                  fullWidth
+                  size='small'
+                  label='Description'
+                  value={values.description}
+                  onChange={e => setValues(prev => ({ ...prev, description: e.target.value }))}
+                />
+
+                <Stack direction='row' spacing={1.5} pt={1}>
+                  <LoadingButton loading={isSaving} type='submit' variant='contained' fullWidth>
+                    {selectedEvent ? 'Save Changes' : 'Add Event'}
+                  </LoadingButton>
+                  <Button
+                    variant='outlined'
+                    color='secondary'
+                    onClick={selectedEvent ? resetToStoredValues : resetToEmptyValues}
+                  >
+                    Reset
+                  </Button>
+                </Stack>
+              </Stack>
+            </form>
+          </DatePickerWrapper>
+        </Box>
+      </Drawer>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleConfirmDelete}
+        title='Delete Event'
+        description={`Are you sure you want to delete "${selectedEvent?.title || 'this event'}"?`}
+        confirmLabel='Delete'
+        loading={isDeleting}
+      />
+    </>
   )
 }
 
 export default AddEventSidebar
-

@@ -407,9 +407,10 @@ export const useUpdateMeal = () => {
 }
 
 
-export const getAllUserAndTrainerList = () => {
+export const getAllUserAndTrainerList = (enabled = true) => {
   return useQuery({
     queryKey: ['userList'],
+    enabled,
     queryFn: async () => {
       try {
         const result = await axios.get('/userandtrainer/getUsers');

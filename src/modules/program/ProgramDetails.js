@@ -1,173 +1,177 @@
-import React, { useState, useEffect } from 'react';
-import { useGetProgram, useAddNewWeek, useAddWorkoutToProgramDay, useUpdateWeek, useDeleteWeek } from './hooks/useProgram';
-import DayBlock from './components/DayBlock';
-
+import React, { useEffect, useState } from 'react'
+import { useRouter } from 'next/router'
 import {
-    Container,
-    Typography,
-    Button,
-    Box,
-    Card,
-    CardContent,
-    Grid,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    IconButton,
-    Tooltip,
-    Hidden
-
-} from '@mui/material';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/Delete';
-import LoadingButton from '@mui/lab/LoadingButton';
-import { useGetWorkouts } from '../workout/hooks/useWorkout';
-
-import AddWeek from './components/AddWeek';
-import { FloatBarAction } from '../components/FloatBarAction';
-import EditableText from '../components/EditableText';
+  Box,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Grid,
+  IconButton,
+  Stack,
+  Tooltip,
+  Typography
+} from '@mui/material'
+import AddRoundedIcon from '@mui/icons-material/AddRounded'
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded'
+import LoadingButton from '@mui/lab/LoadingButton'
+import DayBlock from './components/DayBlock'
+import EditableText from '../components/EditableText'
+import PageHeader from '../components/PageHeader'
+import ConfirmDialog from '../components/ConfirmDialog'
+import EmptyState from '../components/EmptyState'
+import { useGetWorkouts } from '../workout/hooks/useWorkout'
+import {
+  useAddNewWeek,
+  useAddWorkoutToProgramDay,
+  useDeleteWeek,
+  useGetProgram,
+  useUpdateWeek
+} from './hooks/useProgram'
 
 const ProgramDetails = ({ param }) => {
-    const { data: workoutsList, status } = useGetWorkouts();
-    const addWorkoutToProgramDay = useAddWorkoutToProgramDay();
-    const onUpdateWeek = useUpdateWeek();
-    const onDeleteweek = useDeleteWeek();
-    let programId = param;
-    const { data: program, refetch: refetchProgram } = useGetProgram(programId);
-    const addWeek = useAddNewWeek();
-    // const [program, setProgram] = useState(null);
-    const [openAddWeek, setOpenAddWeek] = useState(false);
-    useEffect(() => {
-        fetchProgram();
-    }, [programId]);
+  const router = useRouter()
+  const programId = param
+  const { data: workoutsList = [] } = useGetWorkouts()
+  const { data: program, isLoading, refetch: refetchProgram } = useGetProgram(programId)
+  const addWeek = useAddNewWeek()
+  const addWorkoutToProgramDay = useAddWorkoutToProgramDay()
+  const onUpdateWeek = useUpdateWeek()
+  const onDeleteWeek = useDeleteWeek()
 
-    const fetchProgram = async () => {
-        try {
-            refetchProgram();
-        } catch (error) {
-            console.error('Error fetching program:', error);
-        }
-    };
+  const [weekToDelete, setWeekToDelete] = useState(null)
 
-
-    const handleAddWeek = async () => {
-        addWeek.mutate(programId);
-    };
-
-    const onUpdateDay = (params) => {
-        console.log('params', params);
-        addWorkoutToProgramDay.mutate(params);
+  useEffect(() => {
+    if (programId) {
+      refetchProgram()
     }
+  }, [programId, refetchProgram])
 
-    const handleDeleteWeek = (id) => {
-        window.confirm("Are you sure you want to delete this week?")
-            ? onDeleteweek.mutate({program_week_id: id})
-            : null;
-    }
-
-    
-
-
-
+  if (isLoading) {
     return (
-        <Container maxWidth="lg">
-            <Box my={4}>
-                <Card variant="elevation" >
-                    <CardContent>
-                        <Grid container direction="column" alignItems="center">
-                            <Grid item xs={12}>
-                                <Typography color={"primary"} variant="h4" gutterBottom align="center">
-                                    {program?.title || "default"}
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={12}>
-                                <Typography variant="body1" paragraph align="center">
-                                    {program?.description || "default"}
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={12} container justifyContent="flex-end">
-                                <Hidden smDown>
-                                    <Tooltip title="Click to add a new week to this program">
-                                        <LoadingButton
-                                            loading={addWeek.status === "pending"}
-                                            variant="contained"
-                                            color="primary"
-                                            onClick={handleAddWeek}
-                                        >
-                                            Add Week
-                                        </LoadingButton>
-                                    </Tooltip>
-                                </Hidden>
-                            </Grid>
-                        </Grid>
-                    </CardContent>
-                </Card>
-                <Box mt={4}>
-                    <Grid container spacing={4}>
-                        {program?.Program_Week?.map((week, weekIndex) => (
-                            <Grid item xs={12} key={week.id}>
-                                <Card elevation={3}>
-                                    <CardContent>
-                                        <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
-                                            <Typography variant="h5" component="h2">
-                                                Week {weekIndex + 1}
-                                            </Typography>
-                                            <Box>
-                                                <Tooltip title="Delete this week?">
-                                                <IconButton onClick={() => handleDeleteWeek(week.id)} size="small">
-                                                    <DeleteIcon color='error' />
-                                                </IconButton>
-                                                </Tooltip>
-                                            </Box>
-                                        </Box>
-                                        <EditableText text={week.notes} onChange={(value) => onUpdateWeek.mutate({ week_id: week.id, notes: value })} /> 
-                                        <Grid container spacing={2}>
-                                            {week.Program_Days.map((day, dayIndex) => {
-                                                const cumulativeDayIndex = weekIndex * 7 + dayIndex + 1;
-                                                return (
-                                                    <Grid item xs={12} sm={6} md={4} lg={1.7} key={dayIndex}>
-                                                        <DayBlock
-                                                            workouts={workoutsList}
-                                                            day={day}
-                                                            onUpdate={({workout_id, rest_day = false}) => onUpdateDay({
-                                                                week_id: week.id,
-                                                                day_id: day.id,
-                                                                workout_id,
-                                                                rest_day
-                                                            })}
-                                                            index={cumulativeDayIndex}
-                                                            weekNumber={weekIndex + 1}
-                                                        />
-                                                    </Grid>
-                                                );
-                                            })}
-                                        </Grid>
-                                    </CardContent>
-                                </Card>
-                            </Grid>
-                        ))}
-                    </Grid>
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
+        <CircularProgress />
+      </Box>
+    )
+  }
+
+  const weeks = program?.Program_Week || []
+
+  return (
+    <Box>
+      <PageHeader
+        title={program?.title || 'Program Schedule'}
+        subtitle={program?.description}
+        onBack={() => router.push('/program')}
+        badge={
+          <Stack direction='row' spacing={1}>
+            {program?.type && (
+              <Chip
+                size='small'
+                color='primary'
+                variant='outlined'
+                label={program.type.charAt(0).toUpperCase() + program.type.slice(1)}
+              />
+            )}
+            <Chip size='small' variant='outlined' label={`${weeks.length} ${weeks.length === 1 ? 'Week' : 'Weeks'}`} />
+          </Stack>
+        }
+        actions={
+          <LoadingButton
+            loading={addWeek.status === 'pending' || addWeek.isLoading}
+            variant='contained'
+            startIcon={<AddRoundedIcon />}
+            onClick={() => addWeek.mutate(programId)}
+          >
+            Add Week
+          </LoadingButton>
+        }
+      />
+
+      {weeks.length === 0 ? (
+        <EmptyState
+          title='No weeks in this program yet'
+          description='Add Week 1 to start assigning workouts and rest days across the 7-day schedule.'
+          actionLabel='Add Week 1'
+          onAction={() => addWeek.mutate(programId)}
+        />
+      ) : (
+        <Stack spacing={3}>
+          {weeks.map((week, weekIndex) => (
+            <Card key={week.id} variant='outlined' sx={{ borderRadius: 2.5 }}>
+              <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+                <Stack direction='row' justifyContent='space-between' alignItems='center' mb={1.5}>
+                  <Stack direction='row' spacing={1.5} alignItems='center'>
+                    <Typography variant='h6' fontWeight={700}>
+                      Week {weekIndex + 1}
+                    </Typography>
+                    <Chip
+                      size='small'
+                      variant='outlined'
+                      label={`${week.Program_Days?.filter(d => d.workout_id).length || 0} workouts`}
+                    />
+                  </Stack>
+
+                  <Tooltip title='Delete week'>
+                    <IconButton onClick={() => setWeekToDelete(week)} size='small' color='error'>
+                      <DeleteOutlineRoundedIcon fontSize='small' />
+                    </IconButton>
+                  </Tooltip>
+                </Stack>
+
+                <Box sx={{ mb: 2 }}>
+                  <EditableText
+                    text={week.notes}
+                    onChange={value => onUpdateWeek.mutate({ week_id: week.id, notes: value })}
+                  />
                 </Box>
-            </Box>
 
-            <Dialog open={openAddWeek} onClose={() => setOpenAddWeek(false)} maxWidth="md" fullWidth>
-                <DialogTitle>Add New Week</DialogTitle>
-                <DialogContent>
-                    <AddWeek programId={programId} onAddWeek={handleAddWeek} />
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setOpenAddWeek(false)}>Cancel</Button>
-                </DialogActions>
-            </Dialog>
-            <Hidden smUp>
-                <FloatBarAction name="Week" handleClick={handleAddWeek} />
-            </Hidden>
-        </Container>
-    );
-};
+                <Grid container spacing={2}>
+                  {week.Program_Days.map((day, dayIndex) => {
+                    const cumulativeDayIndex = weekIndex * 7 + dayIndex + 1
+                    return (
+                      <Grid item xs={12} sm={6} md={4} lg={3} key={day.id || dayIndex}>
+                        <DayBlock
+                          workouts={workoutsList}
+                          day={day}
+                          onUpdate={({ workout_id, rest_day = false }) =>
+                            addWorkoutToProgramDay.mutate({
+                              week_id: week.id,
+                              day_id: day.id,
+                              workout_id,
+                              rest_day
+                            })
+                          }
+                          index={cumulativeDayIndex}
+                          weekNumber={weekIndex + 1}
+                        />
+                      </Grid>
+                    )
+                  })}
+                </Grid>
+              </CardContent>
+            </Card>
+          ))}
+        </Stack>
+      )}
 
+      <ConfirmDialog
+        open={Boolean(weekToDelete)}
+        onClose={() => setWeekToDelete(null)}
+        onConfirm={() => {
+          if (!weekToDelete) return
+          onDeleteWeek.mutate(
+            { program_week_id: weekToDelete.id },
+            { onSuccess: () => setWeekToDelete(null) }
+          )
+        }}
+        title='Delete Week'
+        description='Are you sure you want to remove this week and its scheduled days?'
+        confirmLabel='Delete Week'
+        loading={onDeleteWeek.isLoading}
+      />
+    </Box>
+  )
+}
 
-
-
-export default ProgramDetails;
+export default ProgramDetails
